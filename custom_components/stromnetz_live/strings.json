@@ -1,0 +1,13 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Stromnetz Live is already configured."
+    },
+    "step": {
+      "user": {
+        "description": "Set up the integration. No credentials or external data sources are required at this stage.",
+        "title": "Set up Stromnetz Live"
+      }
+    }
+  }
+}

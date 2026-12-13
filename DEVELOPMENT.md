@@ -2,20 +2,20 @@
 
 ## Status und Struktur
 
-Es existiert noch kein Python-Code und keine ausführbare Integration. `custom_components/stromnetz_live/` reserviert ausschließlich den Domain-Pfad; die übrigen Verzeichnisse enthalten ihre jeweilige Zweckbeschreibung. Die zukünftige Struktur folgt den dann aktuellen [Home-Assistant-Entwicklerrichtlinien](https://developers.home-assistant.io/docs/creating_integration_manifest/) und [HACS-Anforderungen](https://hacs.xyz/docs/publish/integration/).
+Die Basisintegration in `custom_components/stromnetz_live/` unterstützt Einrichtung, lokale Coordinator-Initialisierung und redigierte Diagnose, fragt aber noch keine Datenquellen ab und stellt keine Sensoren bereit. Die Implementierung folgt den [Home-Assistant-Entwicklerrichtlinien](https://developers.home-assistant.io/docs/creating_integration_manifest/) und den [HACS-Anforderungen](https://hacs.xyz/docs/publish/integration/).
 
 | Pfad | Zweck |
 |---|---|
-| `custom_components/stromnetz_live/` | Künftige Integrationsdateien und Home-Assistant-Metadaten. |
+| `custom_components/stromnetz_live/` | Integrationsmanifest, Config Flow, Coordinator, Diagnose und Übersetzungen. |
 | `docs/` | Ergänzende, dauerhaft gültige technische Dokumentation. |
 | `examples/` | Spätere, als Beispiele gekennzeichnete Konfigurationen ohne Zugangsdaten. |
-| `tests/` | Spätere automatisierte Tests mit kontrollierten Testdaten. |
+| `tests/` | Automatisierte Setup-/Diagnosetests und künftig isolierte Tests mit kontrollierten Daten. |
 | `scripts/` | Spätere Entwicklungswerkzeuge; keine Voraussetzung für den Betrieb. |
 | `.github/` | Issue-Vorlagen und automatisierte Prüfungen. |
 
 ## Coding Standards
 
-Python-Version und unterstützte Home-Assistant-Version werden bei Beginn der Implementierung anhand der zu diesem Zeitpunkt gültigen Core-Anforderungen festgelegt. Lesbarer, typisierter, asynchroner Code folgt Home-Assistant-Konventionen; blockierende I/O im Event Loop ist zu vermeiden. Ruff, MyPy und Pytest sind als Entwicklungswerkzeuge vorgesehen und in `pyproject.toml` beziehungsweise `requirements-dev.txt` vorbereitet. Typausnahmen sind zu begründen. Benennungen, Übersetzungen, Einheiten, Verfügbarkeit und Registrierungen orientieren sich an Home Assistant.
+Python-Version und unterstützte Home-Assistant-Version sind anhand der Core-Anforderungen und HACS-Prüfungen vor einem Release festzulegen. Lesbarer, typisierter, asynchroner Code folgt Home-Assistant-Konventionen; blockierende I/O im Event Loop ist zu vermeiden. Ruff, MyPy und Pytest sind in `pyproject.toml` und `requirements-dev.txt` eingerichtet. Typausnahmen sind zu begründen. Benennungen, Übersetzungen, Einheiten, Verfügbarkeit und Registrierungen orientieren sich an Home Assistant.
 
 Keine Zugangsdaten, personenbezogenen Daten oder nicht freigegebenen Datensätze einchecken. HTTP-Fehler, fehlende Daten, Limits und veraltete Werte ausdrücklich behandeln. API-Nutzungsbedingungen und Lizenzhinweise pro Datenreihe einhalten. Änderungen an Verhalten, Quellen, Modell oder Releaseprozess aktualisieren die betroffene Dokumentation.
 
@@ -25,9 +25,9 @@ Keine Zugangsdaten, personenbezogenen Daten oder nicht freigegebenen Datensätze
 
 ## Teststrategie
 
-Spätere Tests decken unter anderem Einrichtung, Optionen, Quellenausfälle, Rate-Limits, Datenalter, Zeitumstellungen, negative Preise, Vorzeichen, Korrekturen, Einheiten und Empfehlungen ab. Netzwerkzugriffe werden durch kontrollierte Antworten ersetzt; Rechte und Datenschutz gelten auch für Fixtures. Sensorzustände und UI-nahe Verträge werden gegen unterstützte Home-Assistant-Versionen geprüft. End-to-End- und HACS-Prüfungen folgen erst, wenn die zugehörigen Artefakte existieren.
+Die aktuellen Tests decken Einrichtung, einmalige Instanz, lokalen Coordinator und das Auslassen sensibler Konfigurationsdaten in Diagnosen ab. Spätere Tests ergänzen Quellenausfälle, Rate-Limits, Datenalter, Zeitumstellungen, negative Preise, Vorzeichen, Korrekturen, Einheiten und Empfehlungen. Netzwerkzugriffe werden durch kontrollierte Antworten ersetzt; Rechte und Datenschutz gelten auch für Fixtures. Sensorzustände und UI-nahe Verträge werden gegen unterstützte Home-Assistant-Versionen geprüft. End-to-End- und HACS-Prüfungen folgen, sobald die Release-Artefakte existieren.
 
-Nach Einrichtung einer passenden Python-Umgebung: `python -m pip install -r requirements-dev.txt`, anschließend `ruff check .`; mit vorhandenem Python-Code zusätzlich `mypy custom_components tests scripts` und bei vorhandenen Tests `pytest`. Der Workflow führt vorbereitete Prüfungen aus und überspringt Typ- und Testläufe ausdrücklich, solange die jeweiligen Dateien fehlen. Ein grüner Lauf belegt deshalb aktuell weder Funktionsfähigkeit noch HACS-Kompatibilität.
+Nach Einrichtung einer passenden Python-Umgebung: `python -m pip install -r requirements-dev.txt`, anschließend `ruff check .`; Typprüfung mit `mypy custom_components tests` (zusätzlich `scripts`, sobald dort Python-Code liegt) und Tests mit `pytest`. Der Workflow überspringt Typ- und Testläufe ausdrücklich, solange die jeweiligen Dateien fehlen. Ein erfolgreicher Basislauf belegt weder Datenquellenfunktion noch HACS-Kompatibilität.
 
 ## Releases
 
