@@ -1,27 +1,32 @@
 # Dashboardkonzept
 
-## Ziel und Grenzen
+## Ziel und Lieferumfang
 
-Ein später mitgeliefertes Dashboard soll die informationsreiche, karten- und diagrammorientierte Anmutung von [Stromnetz Live](https://stromnetz-live.de/) aufgreifen, ohne deren Code, Logos, Grafiken oder konkrete Gestaltungselemente ungeprüft zu kopieren. Eine vollständige Sichtprüfung der Zielseite steht aus. Das Dashboard ist eine eigenständige Home-Assistant-Darstellung und wird nicht automatisch installiert oder konfiguriert.
+Das Dashboard ist eine eigenständige, für Home Assistant und unterschiedliche Bildschirmgrößen optimierte Darstellung; es kopiert weder die Website noch deren Code, Logos, Grafiken oder Layout. Es konsumiert ausschließlich bereitgestellte HA-Entitäten beziehungsweise eine später definierte HA-Schnittstelle für Zeitreihen; Browser und Cards rufen keine Primärquellen direkt ab. Das vorliegende Konzept ist noch kein installiertes Dashboard.
 
-## Views und Cards
+Für die spätere Integration vorgesehen sind lokalisierte Entitäten und Zustands-/Diagnosetexte sowie eine **optionale, dokumentierte Beispiel-Dashboardkonfiguration mit HA-Standard-Cards**. Sie soll mit dem Kernumfang funktionieren und keine benutzerdefinierten Karten voraussetzen. Einrichtung und Anpassung erfolgen ausdrücklich durch Nutzende; keine automatische Installation oder Überschreibung vorhandener Dashboards. Beispiele für optionale erweiterte Diagramme oder Karten können gesondert dokumentiert werden, sobald deren Abhängigkeiten und Rechte geklärt sind; sie gehören nicht zu den Voraussetzungen des Kern-Dashboards. Eine neue Custom Card, ein Kartenserver und ein eigenes Frontend sind nicht zugesagt.
 
-| View | Geplante Cards und Diagramme |
-|---|---|
-| Überblick | Kennzahlen für Frequenz, Erzeugung, Last, Erneuerbarenquote, Preis und Datenalter; Mix-Balken und Zeitverlauf; regionale Ampel nur bei gültiger Abdeckung. |
-| Strommix | Gestapelte Zeitreihe nach Erzeugungsart, aktuelle Leistungswerte und Anteile. Erzeugungs- und Verbrauchsquote getrennt ausweisen. |
-| Netz und Austausch | Frequenzverlauf, klar begrenzte regionale Netzampel und Im-/Export mit Richtung; Karte nur, wenn geeignete rechtlich freigegebene Daten vorliegen. |
-| Markt und Emissionen | Börsenpreis-Verlauf einschließlich negativer Preise und Zeitintervallen; geschätzte CO₂eq-Intensität und Methodik. Endkundenpreis nur mit eigener, nachvollziehbarer Grundlage. |
-| Prognose und Empfehlungen | Verfügbare Vorhersagezeitreihen und unverbindliche, begründete Hinweise mit Gültigkeit und Datenstand. |
-| Quellen und Zustand | Herkunft, Mess- und Abrufzeit, Aktualität, Abdeckung, Lizenzhinweise und gegebenenfalls Ausfall oder Schätzung. |
+## Struktur
 
-## Darstellung und Navigation
+| View | Cards und Visualisierungen | Aussagegrenzen |
+|---|---|---|
+| **Überblick** | Tile-/Entities-Cards für Frequenz, Last, Erzeugung, EE-Anteil und Preis; kompaktes Empfehlungspanel, History Graph für ausgewählte aktuelle Werte und Quellenstatus. | Datenstand und Gebiet direkt bei Kennzahlen; fehlende Werte bleiben unbekannt. |
+| **Strommix und Last** | Kennzahlen je Erzeugungsart; Verlaufsdiagramme für Erzeugung, Last und EE-Anteile. Ein gestapeltes Mix-Diagramm nur, wenn eine geeignete verfügbare Darstellung und kompatible Reihen vorliegen. | Erzeugungs- und Lastquote getrennt; Einheiten und fehlende Kategorien ausweisen. |
+| **Netz und Austausch** | Frequenzverlauf mit Messort; Import/Export und Netto-Saldo als Richtungskarten und Verlauf; regionaler Netzstatus nur bei passender Abdeckung. | Handels- und physikalische Flüsse getrennt. Regionale Ampel und Frequenz sind keine bundesweite Sicherheitsbewertung. |
+| **Markt und Prognosen** | Aktueller und nächster Börsenpreis, Preisverlauf einschließlich negativer Werte; Prognosekurven für Last und EE sowie Zeitfenster, soweit verfügbar. | Börsenpreis ist kein persönlicher Tarif. Prognoseerstellungszeit, Zielintervall und Messung/Prognose unterscheiden. |
+| **Empfehlungen** | Panel pro globaler und lokaler Handlung: Status, Priorität, Begründung, Score, Confidence, Zeitraum, Geltungsbereich und Datenstand; Konflikte und Gründe für `unavailable` sichtbar. | Keine Aktions- oder Schaltflächen als implizite Automatik; Hinweise sind unverbindlich und keine Preis- oder Komfortgarantie. |
+| **Lokaler Kontext und Karte** | Nach Opt-in Wetter und verfügbare PV-/Windprognosen, regionale Hinweise; optionale Karte mit geeignet freigegebenen Metadaten und Quellenhinweisen. | HA-Standort ist nicht automatisch ein Anlagenstandort. Anlagenmarker zeigen keine gemessene Leistung; keine Karte ohne geeignete Daten und zulässige Kartengrundlage. |
+| **Quellen und Diagnose** | Entities-Cards für Verfügbarkeit, Datenalter, Herkunft, Abdeckung, Lizenz-/Namenshinweise und letzte Fehler; Detailansicht für eingeschränkte Empfehlungen. | Keine Zugangsdaten oder exakten Koordinaten in Diagnoseausgaben; Fehler nicht als Null darstellen. |
 
-- **Mobil:** Einspaltiges Layout, priorisierte Kennzahlen, große Touch-Ziele, kurze Beschriftungen und bei Bedarf horizontale Diagrammansicht.
-- **Tablet:** Zwei Spalten bei ausreichender Breite; Übersicht und Details ohne verdeckte Zustände.
-- **Desktop:** Mehrspaltige Ansicht mit größeren Zeitreihen und optionaler Karte; gleiche fachliche Informationen wie mobil.
-- **Farben:** Erneuerbare in Grün/Blau, fossile Quellen in warmen Tönen, neutrale Kennzahlen in Grau. Ampelfarben nur für passend definierte Zustände; Text und Symbole ergänzen Farbe. Kontrast und Hell-/Dunkelmodus beachten.
-- **Navigation:** Übersicht als Einstieg, anschließend thematische Views; konsistente Rückkehr und Detailverweise. Zeiträume und Einheiten sichtbar halten.
-- **Diagramme:** Achsen, Einheit, Zeitzone, Intervall und Legende anzeigen; Messung, Prognose, Schätzung und Lücken unterscheiden. Bei fehlenden Daten keinen Nullwert zeichnen.
+Die Auswahl passender Standard-Cards hängt von den später tatsächlich verfügbaren Entitäten und der unterstützten HA-Version ab. Ein History Graph zeigt Recorder-Historie, keine automatisch gespeicherte Zukunftsprognose. Für Prognosekurven ist zunächst eine geeignete, begrenzte Zeitreihenschnittstelle samt Darstellung zu wählen; bis dahin Einzelwerte und gültige Zeitfenster zeigen. Auch Karten, gestapelte Diagramme und Empfehlungspanels sind Konzepte, keine Zusage, dass HA-Standard-Cards alle gewünschten Funktionen ohne weitere Mittel abdecken.
 
-Leere oder veraltete Informationen erhalten einen sichtbaren Status. Die Darstellung erzeugt keine Sicherheitsfreigabe und keine Empfehlung zur automatischen Geräteschaltung. Es existiert bewusst noch keine Lovelace-Konfiguration.
+## Darstellung und Interaktion
+
+- **Mobil:** einspaltig, wichtigste Kennzahlen und Empfehlungen zuerst, lesbare Beschriftungen und ausreichend große Touch-Ziele.
+- **Tablet/Desktop:** bei Platz mehrere Spalten und größere Verläufe; gleiche fachliche Informationen wie mobil.
+- **Barrierefreiheit:** Kontrast in Hell-/Dunkelmodus; Zustände zusätzlich zu Farbe mit Text und Symbol vermitteln. Eine Ampel nur bei definierter regionaler Bedeutung.
+- **Zeitreihen:** Achsen, Einheit, Gebiet, Zeitzone, Intervall und Legende anzeigen; Messung, Prognose und Schätzung unterscheiden, Lücken nicht als Null zeichnen. Verlauf und Prognose dürfen nicht durch unbeschränkt wachsende Entity-Attribute erkauft werden.
+- **Verfügbarkeit:** Veraltet, außerhalb der Abdeckung, nicht freigegeben und ausgefallen unterscheiden, soweit bekannt. Bei fehlenden optionalen Daten den Rest des Dashboards nutzbar lassen.
+- **Karten und Datenschutz:** Standortdarstellung und Übermittlung an Karten-/Kacheldienste gesondert offenlegen; nur nach ausdrücklicher Entscheidung und mit geprüften Nutzungsbedingungen, Attribution und vertretbarem Datenvolumen.
+
+Konkrete Schwellen, zulässige Datenprodukte, Darstellungs- und Abfragekosten werden im Rahmen der Umsetzung geprüft. Häufige Datenupdates und umfangreiche Karten können Netzwerk, Gerät und Recorder belasten.
