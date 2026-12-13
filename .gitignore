@@ -1,0 +1,26 @@
+# Python and development environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local editor and system files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local Home Assistant state and credentials
+.storage/
+secrets.yaml
+.env
+.env.*
+!.env.example

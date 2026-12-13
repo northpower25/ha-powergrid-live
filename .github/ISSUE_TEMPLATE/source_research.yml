@@ -1,0 +1,26 @@
+name: Datenquelle oder Recherche
+description: Eine Datenquelle oder eine belegte Änderung ihrer Bedingungen untersuchen.
+title: "source: "
+labels: []
+body:
+  - type: textarea
+    id: source
+    attributes:
+      label: Quelle und Dateninhalt
+      description: Verlinke Anbieter, Dokumentation und betroffene Datenreihen.
+    validations:
+      required: true
+  - type: textarea
+    id: conditions
+    attributes:
+      label: Zugang und Nutzungsbedingungen
+      description: Beschreibe Lizenz, Namensnennung, API-Zugang, Limits und offene Fragen mit Belegen.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Nutzen und Risiken
+      description: Beschreibe Aktualität, räumliche Abdeckung, Datenschutz und mögliche Auswirkungen.
+    validations:
+      required: true

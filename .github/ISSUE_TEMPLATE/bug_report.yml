@@ -1,0 +1,26 @@
+name: Fehlerbericht
+description: Einen reproduzierbaren Fehler im Projekt melden.
+title: "fix: "
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Beschreibung und Auswirkung
+      description: Was ist passiert und welches Verhalten wurde erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Schritte zur Reproduktion
+      description: Beschreibe die nötigen Schritte und relevante Versionen.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Belege
+      description: Ergänze relevante Ausgaben oder Links. Entferne persönliche Daten und Zugangsdaten.
+    validations:
+      required: false
