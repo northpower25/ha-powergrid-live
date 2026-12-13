@@ -83,6 +83,17 @@ Last, Residual- und Pumpspeicherlast folgen der jeweiligen Anbieterdefinition; o
 
 `<country>` bezeichnet einen später festgelegten stabilen Ländercode, keine wörtliche Entity-ID. Import und Export sind jeweils nichtnegative Richtungswerte. Art des Flusses, Bezugsgebiet und Zeitintervall sind anzugeben; Summen nicht aus widersprüchlichen Daten bilden.
 
+## Abgeleitete Kennzahlen
+
+| Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
+|---|---|---|---|---|
+| `sensor.stromnetz_live_net_import` | MW | measurement | power | – |
+| `sensor.stromnetz_live_net_export` | MW | measurement | power | – |
+| `sensor.stromnetz_live_load_indicator` | % | measurement | – | – |
+| `sensor.stromnetz_live_load_trend` | MW | – | power | – |
+
+Nettoimport und Nettoexport sind nichtnegative Teilwerte desselben Saldos `Import − Export`; bei gültigem Saldo ist höchstens einer positiv. Der Lastindikator bezieht sich auf eine dokumentierte Referenzlast, nicht auf die lokale Auslastung einer Leitung. Der beispielhafte Lasttrend ist die Lastdifferenz über ein angegebenes, festes Zeitfenster; eine Steigung benötigte eine andere Einheit. Berechnungen und Voraussetzungen stehen im [Architekturkonzept](ARCHITECTURE.md#analyse-berechnungsregeln). Ohne kompatible und vollständige Eingaben kein Ergebnis.
+
 ## Emissionen
 
 | Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
@@ -118,15 +129,30 @@ Prognoseziel, Gültigkeitsintervall, Erstellungszeit, Gebiet und Quelle sind ken
 
 ## Empfehlungen
 
-| Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
-|---|---|---|---|---|
-| `sensor.stromnetz_live_recommendation` | – | – | – | – |
-| `sensor.stromnetz_live_recommendation_reason` | – | – | – | – |
-| `sensor.stromnetz_live_recommendation_valid_until` | Zeitstempel | – | timestamp | diagnostic |
-| `binary_sensor.stromnetz_live_recommendation_available` | – | – | – | diagnostic |
+Eine Entität pro Regel und Geltungsbereich ist vorgesehen; `<rule>` und `<scope>` stehen für stabile, bei Umsetzung festzulegende Schlüssel, nicht für wörtliche IDs. Die globale und lokale Bewertung derselben Handlung bleiben getrennt. Es werden nur fachlich unterstützte Regeln bereitgestellt; fehlende Geräte oder nicht verfügbare Daten werden nicht als vorhanden ausgegeben.
 
-Empfehlungen müssen Eingaben, Bezug, Gültigkeit und Unsicherheit offenlegen. Fehlende oder veraltete Eingaben führen nicht zu einer positiven Empfehlung. Sie sind unverbindlich und lösen keine Schaltungen aus.
+| Entity-ID-Muster | Zustand / Einheit | State Class | Device Class | HA-Kategorie |
+|---|---|---|---|---|
+| `sensor.stromnetz_live_<scope>_<rule>_recommendation` | `recommended`, `neutral`, `not_recommended`, `unavailable` | – | – | – |
+| `sensor.stromnetz_live_<scope>_<rule>_score` | 0–100, einheitenlos | – | – | – |
+| `sensor.stromnetz_live_<scope>_<rule>_confidence` | 0–100, einheitenlos | – | – | – |
+| `sensor.stromnetz_live_<scope>_<rule>_valid_until` | Zeitstempel | – | timestamp | diagnostic |
+
+Regelschlüssel decken global Strom jetzt nutzen, Verbrauch verschieben, Elektroauto laden, Speicher laden und entladen, Wärmepumpe bevorzugt betreiben und flexible Verbraucher einschalten ab. Lokal sind mindestens PV-Fenster, Ladezeit, EE-Erzeugungsfenster und Lastverschiebung vorgesehen. Die einzelne Empfehlung enthält als begrenzte, lokalisierbare Metadaten **Priorität**, Begründung, Gebiet, Quellen, Datenstand, Zielintervall und Regelversion; numerischer Score und Confidence sind zusätzlich eigenständig auswertbar. Priorität `high`/`medium`/`low` gilt nur bei `recommended`; sonst fehlt sie. `unavailable` ist ein fachlicher Ergebnisstatus mit Grund; fällt die Integration selbst aus, gelten die HA-Verfügbarkeitsmechanismen. Für ein nicht berechenbares Ergebnis sind Score und Gültigkeitsende nicht verfügbar; Confidence wird nur bei sinnvoll berechenbarer Qualität ausgewiesen. Es gibt keine positiven Standardwerte.
+
+Die Zustände und das konkrete Mapping auf Home-Assistant-Zustand, Übersetzungen und Verfügbarkeit sind bei Umsetzung auf HA-Konformität zu prüfen; technische Statuswerte sind keine bereits vorhandenen Entitäten. Gewichtung, Qualitätsregeln, Ablauf und Konfliktauflösung stehen im [Architekturkonzept](ARCHITECTURE.md#empfehlungssystem). Einzelne Entitäten erhöhen die Anzahl von Zustandsänderungen und den Recorder-Aufwand; sinnvolle Voreinstellungen und eine begrenzte Zahl von Zuständen sind bei der Implementierung zu prüfen.
+
+## Lokaler Kontext und Quellenstatus
+
+| Entity-ID | Einheit / Zustand | State Class | Device Class | HA-Kategorie |
+|---|---|---|---|---|
+| `sensor.stromnetz_live_local_pv_forecast` | W oder kW | – | power | – |
+| `sensor.stromnetz_live_local_context_updated` | Zeitstempel | – | timestamp | diagnostic |
+| `sensor.stromnetz_live_<source>_status` | Status | – | – | diagnostic |
+| `sensor.stromnetz_live_<source>_last_success` | Zeitstempel | – | timestamp | diagnostic |
+
+Eine lokale PV-Prognose setzt eine geeignete zusätzliche Prognosequelle oder HA-Entität und einen bekannten Anlagenbezug voraus; Wetter allein ist kein PV-Ertrag. Lokaler Wetterkontext kann vorhandene HA-Entitäten verwenden, sofern Herkunft und Aktualität bekannt sind, und muss nicht dupliziert werden. `<source>` ist ein stabiler Quellenplatzhalter. Quellenstatus soll mindestens verfügbar, veraltet, ausgefallen, nicht abgedeckt und nicht freigegeben unterscheiden, soweit bekannt. Der lokale Kontext ist optional und nach ausdrücklicher Zustimmung standortbezogen.
 
 ## Gemeinsame Regeln
 
-Reihen benötigen nachvollziehbaren Quellen- und Raumbezug, Mess- beziehungsweise Intervallzeit sowie gesonderte Aktualitätsbewertung. Keine Scheinpräzision und keine stumme Umrechnung fehlender Daten auf Null. Die Planung verpflichtet nicht dazu, Zeitreihen als unbeschränkt wachsende Attribute oder mit sekundengenauem Recorder-Verlauf zu speichern. Kosten für Datenbank und API-Zugriffe werden vor Festlegung der Aktualisierung geprüft.
+Reihen benötigen nachvollziehbaren Quellen- und Raumbezug, Mess- beziehungsweise Intervallzeit sowie gesonderte Aktualitätsbewertung. Messung, Prognose und Schätzung bleiben unterscheidbar. Keine Scheinpräzision und keine stumme Umrechnung fehlender Daten auf Null. Die Planung verpflichtet nicht dazu, Zeitreihen als unbeschränkt wachsende Attribute oder mit sekundengenauem Recorder-Verlauf zu speichern. Eine geeignete Schnittstelle für Zukunftsreihen und Kosten für Datenbank und API-Zugriffe werden vor Festlegung der Aktualisierung geprüft. Tier-2-Stammdaten liefern Metadaten, keine Live-Sensorwerte; ihre Bereitstellung erfordert keinen Vollimport pro Installation.
