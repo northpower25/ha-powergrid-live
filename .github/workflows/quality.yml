@@ -28,8 +28,12 @@ jobs:
       - name: MyPy bei vorhandenem Python-Code ausführen
         shell: bash
         run: |
-          if find custom_components tests scripts -type f -name '*.py' -print -quit | grep -q .; then
-            mypy custom_components tests scripts
+          targets=(custom_components tests)
+          if find scripts -type f -name '*.py' -print -quit | grep -q .; then
+            targets+=(scripts)
+          fi
+          if find "${targets[@]}" -type f -name '*.py' -print -quit | grep -q .; then
+            mypy "${targets[@]}"
           else
             echo "Kein Python-Code vorhanden; MyPy wird übersprungen."
           fi

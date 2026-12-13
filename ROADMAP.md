@@ -12,4 +12,4 @@ Quellenanalyse und Architektur sind für die aktuelle Projektphase abgeschlossen
 
 Die konkrete Reihenfolge ist: Datenfreigabe → HA-/HACS-Grundgerüst → Config Flow → quellenbezogene Datenverwaltung → Energy-Charts → Basissensoren → Diagnose → Anzeigeanleitung und v0.1-Release → v0.5-Analyse und Empfehlungen → v1.0-Stabilisierung und optionale Erweiterungen. Details und Testfälle stehen in [MVP.md](MVP.md#konkrete-umsetzungsreihenfolge).
 
-**Aktueller Stand:** ausschließlich Dokumentation; keine installierbare Integration, Sensoren, Adapter, Config Flows oder ausgelieferten Dashboards. Weder v0.1 noch ein HACS-Release sind bereits verfügbar.
+**Aktueller Stand:** das quellenfreie Integrationsgerüst ist implementiert: Manifest, einmaliger Config Flow, lokaler Coordinator ohne periodische Abfragen, Diagnose und Übersetzungen. Es gibt noch keine Datenquellen, API-Aufrufe, Sensorplattformen oder Sensorwerte; ein HACS-Release und ein Dashboard sind nicht verfügbar. Damit ist v0.1 noch nicht abgeschlossen.

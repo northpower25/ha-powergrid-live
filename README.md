@@ -1,10 +1,10 @@
 # ha-powergrid-live
 
-Konzept für eine zukünftige, HACS-kompatible Home-Assistant-Integration, die Informationen von [Stromnetz Live](https://stromnetz-live.de/) möglichst vollständig und detailgetreu im eigenen Zuhause erlebbar macht. Das Projekt ist unabhängig vom Betreiber der Website.
+Eigenständige Home-Assistant-Integration für netz- und energiewirtschaftliche Informationen aus freigegebenen Primärdatenquellen. [Stromnetz Live](https://stromnetz-live.de/) ist ausschließlich fachliche Referenz; das Projekt ist unabhängig vom Betreiber der Website.
 
 ## Projektphase
 
-**Konzept und Quellenanalyse:** Dieses Repository enthält ausschließlich Projektstruktur, Architektur, Datenquellenanalyse und Entwicklungsrichtlinien. Es gibt weder eine installierbare Integration noch Sensoren, API-Anbindungen oder ein Dashboard. Insbesondere fehlen das Home-Assistant-Manifest und eine veröffentlichte HACS-Version. Eine Installation über HACS ist derzeit nicht möglich.
+**Basisintegration:** Die Integration besitzt ein Home-Assistant-Manifest, lässt sich über einen einfachen Config Flow einrichten und stellt Diagnoseinformationen bereit. Es werden derzeit keine externen Datenquellen abgefragt; es gibt noch keine Sensorplattformen, Sensorwerte oder ausgelieferten Dashboards. Ein HACS-Release ist noch nicht veröffentlicht.
 
 ## Geplanter Funktionsumfang
 
@@ -26,6 +26,7 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 
 - [Datenquellen und Recherche](SOURCES.md) · [Architektur](ARCHITECTURE.md) · [Entitätenkonzept](ENTITY_MODEL.md)
 - [Dashboardkonzept](DASHBOARD_CONCEPT.md) · [Roadmap](ROADMAP.md)
+- [MVP-Definition](MVP.md) · [Energy-Charts-Implementierungsplan](docs/IMPLEMENTATION_PLAN.md)
 - [Entwicklung](DEVELOPMENT.md) · [Mitwirken](CONTRIBUTING.md)
 
 Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für Daten, Marken und Inhalte Dritter gelten deren eigene Bedingungen.
