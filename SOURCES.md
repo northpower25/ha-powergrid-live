@@ -1,10 +1,32 @@
 # Datenquellenanalyse
 
-Stand der Recherche: 13. Dezember 2026. Die Zielseite und Original-API-Dokumentationen waren in dieser Umgebung nicht direkt abrufbar. Die Aussagen zur Zielseite stammen aus von der Websuche indexierten Ausschnitten ihrer [Methodikseite](https://stromnetz-live.de/info); sie sind keine vollständige Sichtprüfung. Anbieterangaben beruhen ebenfalls auf indexierten Dokumentationsausschnitten. Verfügbarkeit, aktuelle Bedingungen und konkrete Antwortdaten müssen vor einer Implementierung direkt geprüft werden.
+Stand der Recherche: 13. Dezember 2026. Ausgewertet wurden ein vom Auftraggeber bereitgestellter HTML-Export der Startseite und ein sechsseitiger PDF-Ausdruck. Sie zeigen Momentaufnahmen vom 13. Dezember 2026 um 20:50 beziehungsweise 20:51 Uhr; sie sind nicht im Repository enthalten. Die Live-Seite und Original-API-Dokumentationen waren in dieser Umgebung nicht direkt abrufbar. Weitere Aussagen beruhen auf indexierten Ausschnitten der [Methodikseite](https://stromnetz-live.de/info) und von Anbieterdokumentationen. Verfügbarkeit, aktuelle Bedingungen und konkrete Antwortdaten müssen vor einer Implementierung direkt geprüft werden.
+
+Der HTML-Export verweist auf separate Dateien `anlagen.js` und `home.js`; diese wurden nicht mitgeliefert. Deshalb belegen die Unterlagen weder konkrete Netzwerkaufrufe noch, welche Endpunkte die Website tatsächlich verwendet. Unterseiten, Karteninteraktionen und dynamische Zustände sind nicht vollständig erfasst.
 
 ## Beobachtete Kategorien
 
-Die indexierte Methodik beschreibt Netzfrequenz, Strommix und Erneuerbarenquoten, Erzeugung und Last, Grenzflüsse, Regelzonen, CO₂-Intensität und -Tagesbilanz, Strompreisbestandteile, Kraftwerkskarte, Wetterwarnungen sowie modellierte Pumpspeicher- und Gasspeicherstände. Die Übersichtskarte zeigt laut indexiertem Text unter anderem Anlagen ab 10 MW und gebündelte Onshore-Windstandorte aus dem Marktstammdatenregister; kleinere Einzelstandorte sind über einen Schalter zugänglich. Die Leistung einzelner Wind- und Solarstandorte wird laut Methodik anhand nationaler Auslastung und lokalen Wetters **geschätzt**, nicht vor Ort gemessen. Eine vollständige Inventur sichtbarer Ansichten, Prognosen und Interaktionen steht wegen der fehlenden Direktansicht noch aus. Weitere Kategorien im Entitätenmodell sind Projektziele, keine Behauptung über die Website.
+Die Startseite zeigt Netzfrequenz mit 30-Minuten-Verlauf, Verbrauch, Anteile erneuerbarer Erzeugung und Last, Strommix nach Energieträger, Export, aktuelle Börsenpreise und einen Preisplaner für ein bis drei Stunden mit Viertelstundenpreisen. Genannt werden außerdem Auslastung und eine Karte von Großanlagen. Der sichtbare Preis ist ein Börsenpreis **ohne Steuern, Umlagen und Netzentgelte**, kein vollständiger Haushaltsstrompreis; ein günstiges Börsenpreisfenster ist nicht automatisch das günstigste Tarifzeitfenster.
+
+Die Startseite beschreibt alle Offshore-Windparks, Solarparks, Kraftwerke und Speicher ab 10 MW sowie Onshore-Wind nach Gemeinde ab 50 MW. Dicht stehende Anlagen werden räumlich auseinandergerückt; die angezeigte aktuelle Leistung ist eine **Schätzung** anhand der bundesweiten Auslastung je Energiequelle, keine Messung an der einzelnen Anlage. Für Großbatterien werden keine Echtzeitdaten ausgewiesen. Die indexierte Methodik erwähnt zusätzlich die Berücksichtigung lokalen Wetters bei einzelnen Wind- und Solarstandorten; ob und wo dies über die Startseite hinaus angewendet wird, ist anhand der Exporte nicht überprüfbar.
+
+Die indexierte Methodik beschreibt darüber hinaus Grenzflüsse, Regelzonen, CO₂-Intensität und -Tagesbilanz, Strompreisbestandteile, Wetterwarnungen sowie modellierte Pumpspeicher- und Gasspeicherstände. Eine vollständige Inventur weiterer Ansichten, Prognosen und Interaktionen steht weiterhin aus. Weitere Kategorien im Entitätenmodell sind Projektziele, keine Behauptung über die Website.
+
+### Quellenangaben im Export der Startseite
+
+Die folgende Zuordnung gibt die Angaben der Website wieder; sie bestätigt weder die tatsächlichen Endpunkte noch die Rechte für eine eigene Nutzung.
+
+| Quelle laut Startseite | Genannte Verwendung | Genannte Rechte |
+|---|---|---|
+| Energy-Charts, Fraunhofer ISE | Erzeugung, Verbrauch, Preise, Stromampel | CC BY 4.0 |
+| SMARD, Bundesnetzagentur | Strommarktdaten | im Export nicht einzeln angegeben |
+| netzfrequenz.info | Netzfrequenz | im Export nicht angegeben |
+| DWD / Bright Sky | Wind, Bewölkung, Temperatur, amtliche Warnungen | CC BY 4.0 / GeoNutzV; Zuordnung zum konkreten Datensatz prüfen |
+| Bundesnetzagentur: Marktstammdatenregister und Kraftwerksliste | Anlagen; Daten verändert | dl-de/by-2-0; konkrete Datensätze gesondert prüfen |
+| Wikidata | einzelne Anlagenlagen | CC0 für Wikidata-Daten |
+| GeoBasis-DE / BKG | Karten; Daten verändert | dl-de/by-2-0; konkretes Kartenprodukt prüfen |
+
+Die Startseite nennt für Erzeugungsdaten häufig **1 bis 3 Stunden Verzögerung**, für manche andere Werte wenige Minuten. Der Export zeigt beispielsweise einen Mix-Zeitstempel von 18:45 Uhr bei einer Seitenzeit von 20:50 Uhr. Diese Beobachtung beschreibt das Datenalter der Momentaufnahme und keinen Veröffentlichungstakt des Anbieters.
 
 Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Minuten für Strommix und Grenzflüsse, 5 Minuten für Wetterwarnungen und 10–15 Minuten für Börsenpreis, Wetter und Regelzonen. Für Gasspeicher nennt sie täglich. Dies sind keine geprüften Veröffentlichungstakte, keine garantierte Datenaktualität und keine zulässigen Pollingintervalle für dieses Projekt.
 
@@ -23,7 +45,7 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 - **Beschreibung/Herkunft:** Stromerzeugung, Last, Erneuerbare, grenzüberschreitender Austausch, Preise, Prognosen und Frequenz; Daten und Definitionen unterscheiden sich je Endpunkt.
 - **URL:** [API-Dokumentation](https://api.energy-charts.info/), [OpenAPI](https://api.energy-charts.info/openapi.json).
 - **Nutzen:** Kandidat für Mix, Last, Preis, Prognose und Frequenz; laut indexierter Methodik eine Quelle der Referenzseite.
-- **Intervall:** API-Dokumentation nennt Frequenzdaten in Sekundenauflösung. Auflösung ist kein Abrufrecht und keine Garantie für Echtzeit. Der indexierte Stand nennt standardmäßig 2 Anfragen pro Minute mit Burst 4 und für `/price` 2 pro Minute mit Burst 2; aktuelle Limits je Endpunkt vor Nutzung prüfen.
+- **Intervall:** API-Dokumentation nennt Frequenzdaten in Sekundenauflösung. Auflösung ist kein Abrufrecht und keine Garantie für Echtzeit. Der indexierte Stand nennt standardmäßig 2 Anfragen pro Minute mit Burst 4 und für `/price` 2 pro Minute mit Burst 2. Die Limits gelten laut Anbieter je Client-IP und Endpunkt, können lastabhängig sinken und gelten auch für die entsprechenden v2-Endpunkte; aktuelle Limits vor Nutzung prüfen. Mehrere Installationen hinter derselben öffentlichen IP teilen sich daher möglicherweise ein Limit.
 - **Risiken/Lizenz:** Laut Anbieter grundsätzlich CC BY 4.0 mit Namensnennung von Energy-Charts.info, sofern nichts anderes angegeben ist; insbesondere Preisantworten können je Gebotszone abweichende Lizenzen oder Einschränkungen enthalten. `license` und aktuelle Bedingungen pro Datensatz prüfen. Messort, Verzögerung und Revisionen beachten.
 - **Kandidaten für Endpunkte:** Laut indexierter [Anbieterdokumentation](https://api.energy-charts.info/) `/v2/frequency`, `/v2/public_power_forecast`, `/v2/ren_share_forecast`, `/v2/signal`, `/v2/price_current` und `/v2/price_next_day`; `/public_power` und `/price` sind ebenfalls genannt. Parameter, Versionen und Rückgaben vor Verwendung direkt prüfen.
 - **Authentifizierung:** Eine Drittquelle beschreibt den Zugang ohne Authentifizierung; dies wurde beim Anbieter nicht direkt verifiziert und ist keine Freigabe.
@@ -35,7 +57,7 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 - **URL:** [SMARD](https://www.smard.de/), [Datennutzung](https://www.smard.de/home/datennutzung), [Diagrammdaten](https://www.smard.de/app/chart_data/).
 - **Nutzen:** Kandidat für deutsche Marktzeitreihen und Zonendaten.
 - **Intervall:** Auflösung und Veröffentlichung sind reihenabhängig; 15 Minuten in der Website-Methodik sind kein zugesichertes Abrufintervall. Verzögerungen und Korrekturen möglich.
-- **Risiken/Lizenz:** Laut Bundesnetzagentur stehen Daten aus „Marktdaten visualisieren“ und den entsprechenden Downloads unter CC BY 4.0; Namensnennung „Bundesnetzagentur | SMARD.de“. Nicht pauschal auf alle anderen Inhalte übertragen. Schnittstellenstabilität und erlaubte Nutzung vorab prüfen.
+- **Risiken/Lizenz:** Laut Bundesnetzagentur stehen Daten aus „Marktdaten visualisieren“ und den entsprechenden Downloads unter CC BY 4.0; Namensnennung „Bundesnetzagentur | SMARD.de“. Die [Datennutzungsseite](https://www.smard.de/home/datennutzung) weist zugleich auf eine laufende Prüfung der Lizenzierung von Großhandelspreisen im Verfahren HEDWIG hin. Nicht pauschal auf alle anderen Inhalte übertragen; vor Preisnutzung den aktuellen Stand prüfen. Schnittstellenstabilität und erlaubte Nutzung vorab prüfen.
 - **Kandidaten für Endpunkte:** Nach [bundesAPI](https://github.com/bundesAPI/smard-api) `https://www.smard.de/app/chart_data/{filter}/{region}/index_{resolution}.json` und `https://www.smard.de/app/chart_data/{filter}/{region}/{filter}_{region}_{resolution}_{timestamp}.json`. Filter-IDs, Zeitstempel und Einheiten müssen pro Reihe überprüft werden; die Dokumentation ist nicht als offizielle API-Zusage gekennzeichnet.
 - **Authentifizierung und Beschränkungen:** Die Drittbeschreibung zeigt einfache GET-Anfragen ohne Authentifizierung. Verbindliche Limits und dauerhafte Freigabe des maschinellen Zugriffs sind nicht direkt beim Anbieter bestätigt.
 
@@ -65,7 +87,7 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 - **URL:** [netzfrequenz.info](https://netzfrequenz.info/).
 - **Nutzen:** Möglicher Vergleich oder Kandidat für Frequenzwerte.
 - **Intervall:** Die Website nennt 3 Sekunden für ihre Anzeige; erlaubte Abrufrate und Verfügbarkeit einer zur Weiterverwendung freigegebenen Schnittstelle sind nicht verifiziert.
-- **Risiken/Lizenz:** Messort, API-Bedingungen, Weiterverwendung und Rate-Limits vor Einsatz klären. Alternative Messquellen sind nicht automatisch identisch.
+- **Risiken/Lizenz:** Die indexierte [Anbieterseite](https://www.netzfrequenz.info/verlauf-3-minuten) nennt Hamburg als Messort. API-Bedingungen, Weiterverwendung und Rate-Limits vor Einsatz klären. Alternative Messquellen sind nicht automatisch identisch.
 - **Endpunkt und Authentifizierung:** Ein [Drittprojekt](https://github.com/AlexEe/Netzfrequenz) nennt `https://www.netzfrequenz.info/act/json`; dessen Existenz und Nutzbarkeit wurden hier nicht beim Anbieter geprüft. Schlüsselbedarf, Lizenz und Abrufbeschränkungen sind unbekannt. Die Nennung eines Endpunkts ist keine Nutzungserlaubnis.
 
 ### DWD und Bright Sky
@@ -75,7 +97,7 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 - **Nutzen:** Kandidaten für Warnungen und Wetterkontext bei Erzeugungsprognosen.
 - **Intervall:** Website-Angabe für Warnungen: 5 Minuten; Aktualisierung und Abrufregeln hängen vom Produkt und Dienst ab.
 - **Risiken/Lizenz:** Produktbezogene DWD-Nutzungsbedingungen und Bedingungen des Vermittlers prüfen; Standortübermittlung und Datenschutz beachten. Wetterwerte sind keine Erzeugungsmessung.
-- **Endpunkte und Authentifizierung:** Die indexierte [Bright-Sky-Dokumentation](https://brightsky.dev/docs/) nennt `https://api.brightsky.dev/alerts` und keinen erforderlichen API-Schlüssel für die öffentliche Instanz. Als Originalquelle für Warnungen nennt sie `https://opendata.dwd.de/weather/alerts/cap/COMMUNEUNION_DWD_STAT/`; konkrete DWD-Produkte und Datenzugang vor Umsetzung prüfen.
+- **Endpunkte und Authentifizierung:** Die indexierte [Bright-Sky-Dokumentation](https://brightsky.dev/docs/) nennt `https://api.brightsky.dev/alerts` und `/current_weather` und keinen erforderlichen API-Schlüssel für die öffentliche Instanz; für die Daten gelten laut Dokumentation die DWD-Nutzungsbedingungen. Als Originalquellen nennt sie `https://opendata.dwd.de/weather/alerts/cap/COMMUNEUNION_DWD_STAT/` für Warnungen und `https://opendata.dwd.de/weather/weather_reports/synoptic/germany/json/` für aktuelle Beobachtungen. Konkrete Produkte und Datenzugang vor Umsetzung prüfen.
 - **Unterschied:** DWD-Direktdaten vermeiden die zusätzliche Bright-Sky-Abhängigkeit, können aber andere Datenformate, Regionszuordnung und eigene Verarbeitung erfordern. Für die Verarbeitung und Veröffentlichung gelten die jeweiligen DWD-Bedingungen; Abruflimits sind nicht verifiziert.
 
 ### GIE AGSI+
@@ -92,8 +114,32 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 - **Beschreibung/Herkunft:** Öffentliches Anlagenregister der Bundesnetzagentur. Die indexierte Methodik der Zielseite nennt es als Quelle der Übersichtskarte.
 - **URL:** [Marktstammdatenregister](https://www.marktstammdatenregister.de/), [Informationen zum Webdienst](https://www.marktstammdatenregister.de/MaStRHilfe/subpages/webdienst.html).
 - **Nutzen:** Anlagenstandorte und Stammdaten; keine aktuellen Messwerte einzelner Anlagen.
-- **Endpunkt und Authentifizierung:** Eine [Drittdokumentation](https://open-mastr.readthedocs.io/en/develop/reference/advanced/) beschreibt einen SOAP-Webdienst mit registriertem Konto und Rollen-Token. Die exakten Produktionsendpunkte und Berechtigungen müssen beim Anbieter geprüft werden; ein öffentlicher Download kann andere Bedingungen haben.
-- **Intervall und Beschränkungen:** Veröffentlichungs- und Aktualisierungstakt, Lizenz, maschineller Abruf und Weiterverwendung sind nicht direkt verifiziert. Große Registerdaten können Netz, Speicher und Verarbeitung belasten.
+- **Endpunkt und Authentifizierung:** Der [Datendownload](https://www.marktstammdatenregister.de/MaStR/Datendownload) stellt laut indexierter Anbieterseite öffentliche Daten als XML-Gesamtexport bereit. Eine [Drittdokumentation](https://open-mastr.readthedocs.io/en/develop/reference/advanced/) beschreibt außerdem einen SOAP-Webdienst mit registriertem Konto und Rollen-Token. Konkrete Downloadadressen, maschinellen Zugriff, Produktionsendpunkte und Berechtigungen beim Anbieter prüfen; Download und Webdienst nicht gleichsetzen.
+- **Intervall und Beschränkungen:** Laut indexierter [Anbieterhilfe](https://www.marktstammdatenregister.de/MaStRHilfe/subpages/datenexport.html) wird der Gesamtexport in der Regel täglich um 5 Uhr aktualisiert und die Zahl gleichzeitiger Downloads begrenzt. Die Downloadseite nennt für die aufgeführten Exporte dl-de/by-2-0. Die konkrete Fassung und Namensnennung sind vor Verwendung direkt zu prüfen. Der dort indexierte Gesamtauszug umfasst über 3 GB komprimiert; wiederholte Vollimporte pro Home-Assistant-Installation können Bandbreite, Speicher und CPU stark belasten und den Anbieter beanspruchen.
+
+### Kraftwerksliste der Bundesnetzagentur
+
+- **Beschreibung/Herkunft:** Ergänzende amtliche Liste von Erzeugungsanlagen; im Startseitenexport neben dem Marktstammdatenregister genannt.
+- **URL und Endpunkt:** [Kraftwerksliste](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/Versorgungssicherheit/Erzeugungskapazitaeten/Kraftwerksliste/artikel.html); die indexierte Anbieterseite nennt CSV- und XLSX-Downloads. Stabile Downloadadressen und Authentifizierung sind nicht direkt geprüft.
+- **Nutzen:** Ergänzung oder Abgleich von Stammdaten; keine Echtzeitmessung.
+- **Intervall und Beschränkungen:** Veröffentlichungsrhythmus, maschineller Zugriff und Weiterverwendung des konkreten Downloads sind nicht direkt verifiziert.
+- **Risiken/Lizenz:** Die Startseite schreibt der Liste dl-de/by-2-0 zu; die Bedingungen der konkreten Originaldatei sind unabhängig zu prüfen. Datensatzabgrenzung, Doppelzählungen und abweichende Datenstände gegenüber dem Register beachten.
+
+### Wikidata
+
+- **Beschreibung/Herkunft:** Die Startseite nennt Wikidata für einzelne Anlagenlagen.
+- **URL und Endpunkt:** [Wikidata](https://www.wikidata.org/), [SPARQL-Dienst](https://query.wikidata.org/sparql).
+- **Nutzen:** Kandidat zur Ergänzung fehlender Geokoordinaten; konkrete Datensätze und Zuordnung der Website sind unbekannt.
+- **Intervall und Authentifizierung:** Daten ändern sich laufend; ein Veröffentlichungstakt der konkret verwendeten Objekte, Schlüsselbedarf und maschinelle Nutzungsgrenzen sind hier nicht direkt geprüft.
+- **Risiken/Lizenz:** Laut indexierter [Wikidata-Dokumentation](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/Copyright) sind Wikidata-Daten CC0; für eingebundene Medien oder externe Daten gelten gegebenenfalls andere Rechte. Koordinaten und Objektzuordnungen können ungenau oder veraltet sein.
+
+### GeoBasis-DE / BKG
+
+- **Beschreibung/Herkunft:** Die Startseite nennt BKG-Geodaten als Kartengrundlage und weist auf Veränderungen hin.
+- **URL und Endpunkt:** [BKG](https://www.bkg.bund.de/); der Export verlinkt eine [Quellenübersicht für Verwaltungs- und NUTS-Gebiete](https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf). Das konkret eingesetzte Produkt und ein API- oder Download-Endpunkt sind nicht identifiziert.
+- **Nutzen:** Kandidat für Verwaltungsgrenzen und geographischen Kontext.
+- **Intervall und Authentifizierung:** Produktabhängig; für die konkret verwendete Karte nicht verifiziert.
+- **Risiken/Lizenz:** Die Startseite nennt dl-de/by-2-0 und veränderte Daten. Die indexierte [BKG-Produktbeschreibung für NUTS5000](https://gdz.bkg.bund.de/index.php/default/digitale-geodaten/verwaltungsgebiete/nuts-gebiete-1-5-000-000-stand-31-12-nuts5000-31-12.html) fordert einen sichtbaren Quellen- und Änderungshinweis; sie belegt nicht, dass die Website genau dieses Produkt nutzt. Je Produkt Lizenz, Datenurheber, Namensnennung und Aktualität separat prüfen.
 
 ### Emissionsfaktoren
 
@@ -106,6 +152,6 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 
 ## Entscheidung vor Implementierung
 
-Die Identifikation sämtlicher Quellen ist **nicht abgeschlossen**. Eine vollständige Direktanalyse der Website und die Überprüfung ihrer Originalquellen bleiben ausdrücklich Voraussetzung für Implementierungscode. Indexierte Ausschnitte und Drittbeschreibungen erlauben keine Aussage, dass alle Quellen oder Bedingungen erfasst sind. Zusätzlich sind nicht identifizierte Kartenhintergründe, Daten für Anlagen außerhalb Deutschlands und alle weiteren bei der Direktanalyse sichtbaren Funktionen auf ihre Herkunft zu untersuchen.
+Die Identifikation sämtlicher Quellen ist **nicht abgeschlossen**. Eine vollständige Direktanalyse der Website und die Überprüfung ihrer Originalquellen bleiben ausdrücklich Voraussetzung für Implementierungscode. Startseitenexport, indexierte Ausschnitte und Drittbeschreibungen erlauben keine Aussage, dass alle Quellen oder Bedingungen erfasst sind. Zusätzlich sind das konkret eingesetzte BKG-Kartenprodukt, Daten für Anlagen außerhalb Deutschlands und alle weiteren bei der Direktanalyse sichtbaren Funktionen auf ihre Herkunft zu untersuchen.
 
 Je tatsächlich genutztem Datensatz sind Endpunkt, Dateninhalt, Lizenz und Namensnennung, Zugang, Rate-Limits, Aktualität, Fehlerverhalten und Datenschutz anhand aktueller Originalquellen zu dokumentieren. Ungeprüfte Quellen sind nicht freigegeben. Keine API-Schlüssel oder fremden Datensätze im Repository ablegen.
