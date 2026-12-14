@@ -3,37 +3,47 @@
     "abort": {
       "already_configured": "Stromnetz Live is already configured."
     },
+    "error": {
+      "entsoe_token_required": "A personal API token is required to enable ENTSO-E flows."
+    },
     "step": {
       "user": {
-        "description": "Set up the integration. It requests data from Energy-Charts without credentials.",
-        "title": "Set up Stromnetz Live"
-      },
-      "options": {
-        "error": {
-          "invalid_indicator_settings": "Thresholds or weights are inconsistent."
-        },
-        "step": {
-          "init": {
-            "title": "Experimental indicators",
-            "description": "Independent orientation values, not a grid security assessment. Changes reload the integration.",
-            "data": {
-              "signal_green_share": "Signal: green renewable share (%)",
-              "signal_yellow_share": "Signal: yellow renewable share (%)",
-              "signal_median_factor": "Signal: daily median factor",
-              "load_low_mw": "Index: load for zero points (MW)",
-              "load_high_mw": "Index: load for 100 points (MW)",
-              "frequency_high_hz": "Index: absolute deviation for 100 points (Hz)",
-              "price_low": "Index: price for zero points (EUR/MWh)",
-              "price_high": "Index: price for 100 points (EUR/MWh)",
-              "weight_load": "Index: load weight",
-              "weight_frequency": "Index: frequency weight",
-              "weight_renewables": "Index: renewables weight",
-              "weight_price": "Index: price weight",
-              "stress_observation": "Index: observation threshold",
-              "stress_high": "Index: stressed threshold",
-              "stress_critical": "Index: critical threshold"
-            }
-          }
+        "description": "Energy-Charts does not require credentials. ENTSO-E flows are optional and require a personal API token. The token is not validated during setup.",
+        "title": "Set up Stromnetz Live",
+        "data": {
+          "entsoe_enabled": "Enable ENTSO-E physical electricity flows",
+          "entsoe_token": "Personal ENTSO-E API token"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "invalid_indicator_settings": "Thresholds or weights are inconsistent.",
+      "entsoe_token_required": "A personal API token is required to enable ENTSO-E flows."
+    },
+    "step": {
+      "init": {
+        "title": "Data sources and experimental indicators",
+        "description": "ENTSO-E flows are optional. Leave the token blank to keep an existing token; disabling flows deletes it. The token is not validated here. The indicators are not a grid security assessment. Changes reload the integration.",
+        "data": {
+          "entsoe_enabled": "Enable ENTSO-E physical electricity flows",
+          "entsoe_token": "Personal ENTSO-E API token",
+          "signal_green_share": "Signal: green renewable share (%)",
+          "signal_yellow_share": "Signal: yellow renewable share (%)",
+          "signal_median_factor": "Signal: daily median factor",
+          "load_low_mw": "Index: load for zero points (MW)",
+          "load_high_mw": "Index: load for 100 points (MW)",
+          "frequency_high_hz": "Index: absolute deviation for 100 points (Hz)",
+          "price_low": "Index: price for zero points (EUR/MWh)",
+          "price_high": "Index: price for 100 points (EUR/MWh)",
+          "weight_load": "Index: load weight",
+          "weight_frequency": "Index: frequency weight",
+          "weight_renewables": "Index: renewables weight",
+          "weight_price": "Index: price weight",
+          "stress_observation": "Index: observation threshold",
+          "stress_high": "Index: stressed threshold",
+          "stress_critical": "Index: critical threshold"
         }
       }
     }

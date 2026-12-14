@@ -20,6 +20,7 @@ from .coordinator import StromnetzLiveConfigEntry
 from .sensor import (
     ANALYSIS_NAMES,
     EXPERIMENTAL_NAMES,
+    FLOW_SENSOR_NAMES,
     MIX_NAMES,
     SENSOR_NAMES,
 )
@@ -29,8 +30,8 @@ LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=4"
-DASHBOARD_VERSION = 2
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=5"
+DASHBOARD_VERSION = 3
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
@@ -46,16 +47,21 @@ def _fingerprint(config: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
+def _entity_ids(
+    hass: HomeAssistant, entry_id: str, include_flows: bool = False
+) -> dict[str, str]:
     registry = er.async_get(hass)
     result = {}
-    for key in (
+    keys = (
         *SENSOR_NAMES,
         *ANALYSIS_NAMES,
         *EXPERIMENTAL_NAMES,
         *MIX_NAMES,
         *DIAGNOSTICS,
-    ):
+        *(("flows_status", "flows_last_success") if include_flows else ()),
+        *(FLOW_SENSOR_NAMES if include_flows else ()),
+    )
+    for key in keys:
         entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_{key}")
         if entity_id is None:
             raise HomeAssistantError(f"Dashboard entity is not registered: {key}")
@@ -89,7 +95,9 @@ def _statistics(ids: dict[str, str], keys: list[str]) -> dict[str, Any]:
     }
 
 
-def dashboard_config(ids: dict[str, str], entry_id: str) -> dict[str, Any]:
+def dashboard_config(
+    ids: dict[str, str], entry_id: str, include_flows: bool = False
+) -> dict[str, Any]:
     """Build cards with actual registry IDs, never assumed display names."""
 
     def card(mode: str) -> dict[str, Any]:
@@ -106,64 +114,99 @@ def dashboard_config(ids: dict[str, str], entry_id: str) -> dict[str, Any]:
         "solar_share_generation",
         "fossil_share_generation",
     ]
-    return {
-        "title": "Stromnetz Live",
-        "views": [
+    diagnostic_keys = (
+        *DIAGNOSTICS,
+        *(("flows_status", "flows_last_success") if include_flows else ()),
+    )
+    views: list[dict[str, Any]] = [
+        {
+            "title": "Energiezentrale",
+            "path": "energy-center",
+            "icon": "mdi:lightning-bolt",
+            "cards": [card("energy_center")],
+        },
+        {
+            "title": "Übersicht",
+            "path": "overview",
+            "icon": "mdi:view-dashboard",
+            "cards": [
+                card("overview"),
+                _history(ids, ["load", "generation_total"], 24),
+            ],
+        },
+        {
+            "title": "Strommix",
+            "path": "mix",
+            "icon": "mdi:chart-donut",
+            "cards": [card("mix"), _history(ids, mix, 24), _statistics(ids, mix)],
+        },
+        {
+            "title": "Netzfrequenz",
+            "path": "frequency",
+            "icon": "mdi:sine-wave",
+            "cards": [
+                card("frequency"),
+                _history(ids, ["grid_frequency"], 0.5),
+                _history(ids, ["grid_frequency"], 24),
+            ],
+        },
+        {
+            "title": "Markt",
+            "path": "market",
+            "icon": "mdi:currency-eur",
+            "cards": [card("market"), _history(ids, ["day_ahead_price"], 24)],
+        },
+        {
+            "title": "Systemstatus",
+            "path": "status",
+            "icon": "mdi:heart-pulse",
+            "cards": [
+                card("status"),
+                {
+                    "type": "entities",
+                    "title": "Diagnose",
+                    "entities": [
+                        ids["grid_frequency_updated"],
+                        *(ids[key] for key in diagnostic_keys),
+                    ],
+                },
+            ],
+        },
+    ]
+    if include_flows:
+        views.insert(
+            5,
             {
-                "title": "Energiezentrale",
-                "path": "energy-center",
-                "icon": "mdi:lightning-bolt",
-                "cards": [card("energy_center")],
-            },
-            {
-                "title": "Übersicht",
-                "path": "overview",
-                "icon": "mdi:view-dashboard",
+                "title": "Stromflüsse",
+                "path": "flows",
+                "icon": "mdi:transmission-tower-export",
                 "cards": [
-                    card("overview"),
-                    _history(ids, ["load", "generation_total"], 24),
-                ],
-            },
-            {
-                "title": "Strommix",
-                "path": "mix",
-                "icon": "mdi:chart-donut",
-                "cards": [card("mix"), _history(ids, mix, 24), _statistics(ids, mix)],
-            },
-            {
-                "title": "Netzfrequenz",
-                "path": "frequency",
-                "icon": "mdi:sine-wave",
-                "cards": [
-                    card("frequency"),
-                    _history(ids, ["grid_frequency"], 0.5),
-                    _history(ids, ["grid_frequency"], 24),
-                ],
-            },
-            {
-                "title": "Markt",
-                "path": "market",
-                "icon": "mdi:currency-eur",
-                "cards": [card("market"), _history(ids, ["day_ahead_price"], 24)],
-            },
-            {
-                "title": "Systemstatus",
-                "path": "status",
-                "icon": "mdi:heart-pulse",
-                "cards": [
-                    card("status"),
+                    card("flows"),
+                    _history(
+                        ids,
+                        ["import_total", "export_total", "net_import", "net_export"],
+                        24,
+                    ),
                     {
                         "type": "entities",
-                        "title": "Diagnose",
+                        "title": "Ausgewählte Nachbarländer",
                         "entities": [
-                            ids["grid_frequency_updated"],
-                            *(ids[key] for key in DIAGNOSTICS),
+                            ids[key]
+                            for key in (
+                                "import_fr",
+                                "import_nl",
+                                "import_be",
+                                "export_pl",
+                                "export_dk",
+                                "export_at",
+                                "export_ch",
+                            )
                         ],
                     },
                 ],
             },
-        ],
-    }
+        )
+    return {"title": "Stromnetz Live", "views": views}
 
 
 async def _async_register_panel(hass: HomeAssistant, config: dict[str, Any]) -> None:
@@ -233,7 +276,12 @@ async def async_setup_dashboard(
     """Create or migrate the integration-owned panel."""
     store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
     saved = await store.async_load()
-    config = dashboard_config(_entity_ids(hass, entry.entry_id), entry.entry_id)
+    include_flows = entry.runtime_data.entsoe_client is not None
+    config = dashboard_config(
+        _entity_ids(hass, entry.entry_id, include_flows),
+        entry.entry_id,
+        include_flows,
+    )
     if saved and (
         not isinstance(saved.get("config"), dict)
         or _fingerprint(saved["config"]) != saved.get("fingerprint")

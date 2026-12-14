@@ -12,7 +12,7 @@ für Energiemärkte sind Handlungsempfehlungen ausdrücklich ausgeschlossen.
 | Phase | Ziel und Datenquelle | Stand / nächste Schritte |
 |---|---|---|
 | 1 Markt und Preise | Günstigste und teuerste Stunde, günstigste 3 h, negativer Preis und aktueller Preisrang. Energy-Charts, SMARD als Fallback. | Preisanalyse und Marktansicht vorhanden, aber mit [abweichenden Entity-IDs und Semantik](README.md#analyse-sensoren-preisanalyse). Metadaten teilweise ergänzt; SMARD-Fallback, dessen Preisrechte und Quellwechsel fehlen. |
-| 2 Stromflüsse Europa | Import, Export, Nettoimport, Nettoexport, Importabhängigkeit. Energy-Charts, ENTSO-E als Fallback. | Offen. Handels- oder physikalische Flüsse, Länderabdeckung, Vorzeichen, Zeitauflösung und Nenner zuerst definieren; ENTSO-E-Zugang und Nutzungsbedingungen prüfen. |
+| 2 Stromflüsse Europa | Import, Export, Nettoimport, Nettoexport, Importabhängigkeit. ENTSO-E A11, nur physikalische Flüsse; kein Fallback. | Adapter, Opt-in mit Token, angeforderte Ländersensoren und Dashboard-Ansicht sind implementiert. Noch offen: Live-Vertrag, tatsächliche Einheiten/Abdeckung/Verzug sowie A11-Rechte und Attribution verifizieren; Details in [ENTSO-E-Flussdokumentation](docs/ENTSOE_PHYSICAL_FLOWS.md). |
 | 3 EE-Prognosen | Wind-, Solar- und EE-Prognose sowie bestes grünes Zeitfenster. Energy-Charts Forecast; kein Fallback. | Offen. Prognosereihen, Veröffentlichung, Einheiten, Fensterlänge und Optimierungskriterium prüfen und festlegen; keine Ist-Werte als Prognose ausgeben. |
 | 4 Wetter und Warnungen | Wetterdaten, Warnungen, Warnstufe und Anzahl. DWD, Bright Sky als Fallback. | Offen. Standort, Warngebiet, Zeitbezug, Lizenz, Datenschutz und vergleichbare Warnsemantik der Fallback-Quelle klären. |
 | 5 Nachhaltigkeit | CO₂-Intensität, Eco Score, fossile, Kohle- und Gasabhängigkeit sowie EE-Anteil am Verbrauch. | Offen. Quelle und Bilanzgrenzen für Emissionen und Verbrauch verifizieren; Importstrom nicht mit deutscher Erzeugung gleichsetzen. Die bisherige fossile Erzeugungs-Untergrenze ist kein Verbrauchsanteil. |
@@ -28,7 +28,7 @@ Die folgenden Schlüssel bezeichnen Ziel-Sensoren mit dem Präfix
 | Phase | Schlüssel |
 |---|---|
 | 1 | `price_rank`, `cheapest_hour`, `expensive_hour`, `cheapest_3h_start`, `negative_price_window` |
-| 2 | `import_total`, `export_total`, `net_import`, `net_export`, `import_dependency` |
+| 2 | `import_total`, `export_total`, `net_import`, `net_export`, `import_dependency`, `import_fr`, `import_nl`, `import_be`, `export_pl`, `export_dk`, `export_at`, `export_ch` |
 | 5 | `eco_score`, `carbon_intensity`, `fossil_dependency`, `coal_dependency`, `gas_dependency`, `renewable_load_share` |
 | 6 | `gas_storage_fill_level`, `gas_storage_change_24h`, `gas_storage_trend`, `gas_storage_volume`, `gas_storage_updated` |
 | 7 | `brent_price`, `wti_price`, `natural_gas_price` |
@@ -84,8 +84,8 @@ Datum, getestete Version bzw. Quelle und relevante Beobachtungen ergänzen.
 - [x] **Energy-Charts Live-Daten:** `/v2/frequency`, `/v2/public_power` und
   `/v2/price` (DE-LU) erfolgreich abrufen. Für jeden Endpunkt Antwortstatus,
   Lizenz/Attribution, Datenalter, Intervall, Gebotszone bzw. Region/Messort und
-  gelieferte Reihen dokumentieren. Der letzte lokale Versuch scheiterte an der
-  DNS-Auflösung von `api.energy-charts.info`; es liegt kein Live-Nachweis vor.
+  gelieferte Reihen dokumentieren. Prüfung durch den Nutzer abgeschlossen;
+  Einzelheiten können hier zur dauerhaften Nachweisführung ergänzt werden.
 - [x] **Rechte und Verwendung:** Die aktuellen Bedingungen/Lizenzen der
   tatsächlich verwendeten Produkte einschließlich erforderlicher Attribution
   und Weiterverwendung für Home-Assistant-Sensoren bestätigen.
@@ -106,10 +106,12 @@ Datum, getestete Version bzw. Quelle und relevante Beobachtungen ergänzen.
 
 ### Phase 1–8 – externe Quellen und fachliche Freigaben
 
-- [ ] **Stromflüsse / ENTSO-E:** API-Zugang und Token-Verwendung, Nutzungsrechte,
-  Gebiete/Grenzen, Richtung und Vorzeichen, Handels- oder physikalischer
-  Flusstyp, Zeitauflösung und Aktualisierungsverzug mit konkreten Beispielen
-  bestätigen. Beide Flusstypen dürfen nicht vermischt werden.
+- [x] **Flusstyp:** Für die Stromflüsse sind physikalische Grenzflüsse (A11)
+  freigegeben; Handelspläne werden nicht verwendet oder damit vermischt.
+- [ ] **Stromflüsse / ENTSO-E:** Aktuellen API-Zugang, Token-Verwendung,
+  Nutzungsrechte und Attribution für A11 sowie Gebiete/Grenzen, Richtung,
+  Vorzeichen, Einheit, Zeitauflösung und Veröffentlichungsverzug mit
+  konkreten Live-Beispielen bestätigen.
 - [ ] **Energy-Charts als optionale Flussquelle:** Nur falls gewünscht, die
   Semantik und Abdeckung der gelieferten Flussreihen getrennt von ENTSO-E
   belegen; keinen automatischen Quellenwechsel freigeben.

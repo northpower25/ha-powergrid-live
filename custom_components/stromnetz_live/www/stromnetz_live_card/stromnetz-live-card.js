@@ -10,6 +10,18 @@ const LABELS = {
   fossil_share_generation: ["Fossil (Untergrenze)", "mdi:factory"],
   day_ahead_price: ["Börsenpreis jetzt", "mdi:currency-eur"],
   day_ahead_price_next_interval: ["Nächstes Preisintervall", "mdi:clock-outline"],
+  import_total: ["Gesamtimport", "mdi:transmission-tower-import"],
+  export_total: ["Gesamtexport", "mdi:transmission-tower-export"],
+  net_import: ["Nettoimport", "mdi:arrow-down-bold"],
+  net_export: ["Nettoexport", "mdi:arrow-up-bold"],
+  import_dependency: ["Importabhängigkeit", "mdi:transmission-tower-import"],
+  import_fr: ["Import aus Frankreich", "mdi:flag"],
+  import_nl: ["Import aus den Niederlanden", "mdi:flag"],
+  import_be: ["Import aus Belgien", "mdi:flag"],
+  export_pl: ["Export nach Polen", "mdi:flag"],
+  export_dk: ["Export nach Dänemark", "mdi:flag"],
+  export_at: ["Export nach Österreich", "mdi:flag"],
+  export_ch: ["Export in die Schweiz", "mdi:flag"],
   price_current_rank: ["Preis-Rang aktuell", "mdi:podium"],
   price_next_cheapest_hour: ["Günstigste Stunde", "mdi:arrow-down-bold-circle-outline"],
   price_next_cheapest_3h_start: ["Günstigste 3 Stunden", "mdi:clock-time-three-outline"],
@@ -274,7 +286,9 @@ class StromnetzLiveCard extends HTMLElement {
     const panel = this.node("div", "statuses");
     for (const [source, label] of [
       ["frequency", "Frequenz"], ["generation", "Erzeugung"],
-      ["load", "Last"], ["price", "Preis"], ["coordinator", "Coordinator"],
+      ["load", "Last"], ["price", "Preis"],
+      ...(this.config.entities.flows_status ? [["flows", "ENTSO-E Flüsse"]] : []),
+      ["coordinator", "Coordinator"],
     ]) {
       const state = this.state(`${source}_status`)?.state;
       const text = state === "ok" ? "OK" : state === "error" ? "Fehler" : "Unbekannt";
@@ -327,8 +341,26 @@ class StromnetzLiveCard extends HTMLElement {
     root.append(card);
     const mode = this.config.mode;
     const titles = { energy_center: "Energiezentrale", overview: "Energieübersicht", mix: "Strommix", frequency: "Netzfrequenz",
-      market: "Strommarkt", status: "Systemstatus" };
+      market: "Strommarkt", flows: "Stromflüsse", status: "Systemstatus" };
     card.append(this.node("h2", "", titles[mode] || "Stromnetz Live"));
+
+    if (mode === "flows") {
+      card.append(this.node("p", "", "ENTSO-E · physikalische Grenzflüsse (A11), keine Handelspläne. Gesamtwerte umfassen alle konfigurierten Nachbarländer; Länderwerte zeigen die ausgewählten Grenzen."));
+      this.statuses(card);
+      const keys = ["import_total", "export_total", "net_import", "net_export",
+        "import_dependency", "import_fr", "import_nl", "import_be",
+        "export_pl", "export_dk", "export_at", "export_ch"];
+      const grid = this.node("div", "grid");
+      for (const key of keys) grid.append(this.tile(key));
+      card.append(grid);
+      const state = this.state("import_total");
+      if (state?.attributes.source) {
+        const interval = state.attributes.interval_seconds;
+        card.append(this.node("p", "", `${state.attributes.source} · Messzeit ${state.attributes.data_timestamp || "unbekannt"} · Intervall ${interval ? `${interval} s` : "unbekannt"} · Abruf ${state.attributes.last_update || "unbekannt"}`));
+      }
+      card.append(this.node("p", "", "Werte ohne vollständige gemeinsame Intervalle oder bei Daten älter als drei Stunden sind nicht verfügbar. Importabhängigkeit = Nettoimport / Last × 100."));
+      return;
+    }
 
     if (mode === "frequency") {
       const instrument = this.node("div", "instrument");

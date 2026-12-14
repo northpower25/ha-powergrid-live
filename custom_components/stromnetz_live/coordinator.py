@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .energy_charts_api import EnergyChartsClient, EnergyChartsClientError
+from .entsoe_api import EntsoeClient, EntsoeClientError, EntsoeResponseError
 from .models import (
     EnergyChartsData,
     EnergyChartsResponseError,
@@ -25,17 +26,38 @@ LOGGER: Logger = getLogger(__name__)
 UPDATE_INTERVAL = timedelta(minutes=5)
 T = TypeVar("T")
 SourceFetch: TypeAlias = Callable[..., Awaitable[T]]
-SourceError: TypeAlias = EnergyChartsClientError | EnergyChartsResponseError
+SourceError: TypeAlias = (
+    EnergyChartsClientError
+    | EnergyChartsResponseError
+    | EntsoeClientError
+    | EntsoeResponseError
+)
 
 
 class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
     """Fetch and provide validated Energy-Charts observations."""
 
     def __init__(
-        self, hass: HomeAssistant, client: EnergyChartsClient | None = None
+        self,
+        hass: HomeAssistant,
+        client: EnergyChartsClient | None = None,
+        *,
+        entsoe_token: str | None = None,
+        entsoe_client: EntsoeClient | None = None,
     ) -> None:
         """Initialize a coordinator using Home Assistant's shared HTTP session."""
-        self.client = client or EnergyChartsClient(async_get_clientsession(hass))
+        self.client = (
+            client
+            if client is not None
+            else EnergyChartsClient(async_get_clientsession(hass))
+        )
+        self.entsoe_client = (
+            entsoe_client
+            if entsoe_client is not None
+            else EntsoeClient(async_get_clientsession(hass), entsoe_token)
+            if entsoe_token
+            else None
+        )
         self.source_status: dict[str, SourceStatus] = {}
         super().__init__(
             hass,
@@ -50,7 +72,7 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
         (frequency, frequency_error), (generation, generation_error), (
             price,
             price_error,
-        ) = await asyncio.gather(
+        ), (flows, flows_error) = await asyncio.gather(
             _async_fetch_source(
                 self.client.async_get_frequency_data, request_time
             ),
@@ -58,6 +80,11 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
                 self.client.async_get_generation_data, request_time
             ),
             _async_fetch_source(self.client.async_get_price_data, request_time),
+            _async_fetch_source(
+                self.entsoe_client.async_get_physical_flows, request_time
+            )
+            if self.entsoe_client is not None
+            else _async_no_source(),
         )
 
         errors: dict[str, SourceError | None] = {
@@ -65,6 +92,8 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
             "generation": generation_error,
             "price": price_error,
         }
+        if self.entsoe_client is not None:
+            errors["flows"] = flows_error
         previous_data = self.data
         succeeded = False
         for source, error in errors.items():
@@ -82,6 +111,29 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
                 ),
                 last_error=str(error) if error is not None else None,
             )
+
+        if self.entsoe_client is not None:
+            previous_flow_status = self.source_status.get("flows")
+            flow_complete = flows is not None and not flows.errors
+            self.source_status["flows"] = SourceStatus(
+                available=flow_complete,
+                last_attempt=request_time,
+                last_success=(
+                    request_time
+                    if flows is not None
+                    else previous_flow_status.last_success
+                    if previous_flow_status
+                    else None
+                ),
+                last_error=(
+                    "; ".join(f"{key}: {value}" for key, value in flows.errors.items())
+                    if flows is not None and flows.errors
+                    else str(flows_error)
+                    if flows_error is not None
+                    else None
+                ),
+            )
+            succeeded |= flows_error is None
 
         previous_load_status = self.source_status.get("load")
         load_error = (
@@ -110,7 +162,7 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
                     previous_data,
                     source_status=dict(self.source_status),
                 )
-            raise UpdateFailed(f"All Energy-Charts sources failed: {failures}")
+            raise UpdateFailed(f"All configured data sources failed: {failures}")
 
         return EnergyChartsData(
             frequency=(
@@ -133,6 +185,11 @@ class StromnetzLiveCoordinator(DataUpdateCoordinator[EnergyChartsData]):
                 else previous_data.price if previous_data else None
             ),
             source_status=dict(self.source_status),
+            flows=(
+                flows
+                if flows is not None
+                else previous_data.flows if previous_data else None
+            ),
         )
 
 
@@ -144,6 +201,13 @@ async def _async_fetch_source(
         return await fetch(now=now), None
     except (EnergyChartsClientError, EnergyChartsResponseError) as err:
         return None, err
+    except (EntsoeClientError, EntsoeResponseError) as err:
+        return None, err
+
+
+async def _async_no_source() -> tuple[None, None]:
+    """Keep the coordinator update shape stable when ENTSO-E is not enabled."""
+    return None, None
 
 
 StromnetzLiveConfigEntry: TypeAlias = ConfigEntry[StromnetzLiveCoordinator]

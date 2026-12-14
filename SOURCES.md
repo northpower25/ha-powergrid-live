@@ -65,9 +65,9 @@ Die Methodik nennt für die **Website** etwa 3 Sekunden für Netzfrequenz, 2 Min
 
 - **Beschreibung/Herkunft:** Europäische Transparenzplattform für Strommarkt- und Netzdatensätze; in der Website-Methodik im Zusammenhang mit Grenzflüssen genannt.
 - **URL:** [Plattform](https://transparency.entsoe.eu/), [API-Leitfaden](https://transparencyplatform.zendesk.com/hc/en-us/articles/15727773247124-ETP-API-Guidelines), [Nutzungsbedingungen](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions).
-- **Nutzen:** Kandidat für grenzüberschreitenden Austausch und ergänzende Markt- und Erzeugungsdaten.
+- **Nutzen:** Optionaler Quelladapter für physikalische Grenzflüsse (A11); kommerzielle Handelspläne werden nicht als Messfluss dargestellt.
 - **Intervall:** Je Datensatz unterschiedlich; keine generelle Frequenz verifiziert.
-- **Risiken/Lizenz:** Zugang und API-Token, Nutzungsbedingungen und Freigabe jedes Datensatzes prüfen; nicht alle Daten sind automatisch frei weiterverwendbar. Handels- und physikalische Flüsse nicht vermischen; Gebietsgrenzen und Meldeverzug beachten.
+- **Risiken/Lizenz:** Zugang und API-Token, Nutzungsbedingungen und Freigabe des konkreten A11-Datensatzes prüfen; nicht alle Daten sind automatisch frei weiterverwendbar. Handels- und physikalische Flüsse nicht vermischen; Gebietsgrenzen, Einheiten und Meldeverzug beachten. Der Adapter ist opt-in; Live-Semantik und Nutzungsfreigabe bleiben vor Release zu bestätigen.
 - **Endpunkt und Authentifizierung:** Die indexierte [Anbieterdokumentation](https://transparencyplatform.zendesk.com/hc/en-us/articles/12783463360532-Request-Rejections) zeigt `https://web-api.tp.entsoe.eu/api` mit `securityToken` und datenabhängigen Parametern. Ein persönlicher Token und dessen Zugangsvoraussetzungen sind vor Nutzung zu prüfen; Tokens dürfen nicht in Logs oder URLs von Fehlerberichten gelangen.
 - **Limit:** Die indexierte [Anbieterangabe](https://transparencyplatform.zendesk.com/hc/en-us/articles/12783148966036-API-Rate-Limit-Part-1) nennt 400 Anfragen pro Minute pro Token mit möglicher temporärer Sperre; keine Empfehlung, dieses Maximum auszuschöpfen. Andere, ältere Beschreibungen nennen zusätzlich IP-Limits; aktuelle Bedingungen direkt verifizieren.
 
