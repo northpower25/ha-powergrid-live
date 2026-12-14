@@ -55,6 +55,7 @@ async def async_setup_entry(
             for source in ("frequency", "generation", "load", "price")
             for kind in ("status", "last_success")
         ]
+        + [CoordinatorDiagnostic(coordinator, entry.entry_id)]
     )
 
 
@@ -283,3 +284,25 @@ class SourceDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity
         if self.kind == "last_success":
             return status.last_success
         return "ok" if status.available else "error"
+
+
+class CoordinatorDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose the real coordinator result even after a failed update."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "Stromnetz Live Coordinator Status"
+    _attr_suggested_object_id = "stromnetz_live_coordinator_status"
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_coordinator_status"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> str:
+        return "ok" if self.coordinator.last_update_success else "error"

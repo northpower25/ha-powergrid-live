@@ -42,6 +42,22 @@ Dieser Release Candidate ist zum Testen vorgesehen. Ein Live-Aufruf einer Home-A
 - Empfehlungen, Prognosen, Import-/Exportwerte und ein Dashboard sind nicht enthalten.
 - Nicht aus `unavailable` auf null Verbrauch oder null Erzeugung schließen. Abgelaufene Werte werden nicht als aktuelle Messung dargestellt.
 
+## Dashboard-Entwicklungsstand nach dem RC
+
+Dieser Abschnitt gilt für den Dashboard-Entwicklungsstand, nicht für den
+unveränderten RC-PR. Nach erfolgreicher Einrichtung die HA-Oberfläche neu laden
+und den Sidebar-Eintrag **Stromnetz Live** öffnen. Übersicht, Strommix,
+Netzfrequenz, Markt und Systemstatus auf Mobil, Tablet und Desktop prüfen.
+Insbesondere fehlende Messwerte, negative Preise, Datenalter und alle
+Diagnoseentitäten kontrollieren. Die Preise für morgen erscheinen nur, wenn
+der Anbieter sie bereits veröffentlicht und der Abruf sie zurückgegeben hat.
+
+Nach einem Neustart prüfen, dass das Panel wieder erscheint. Mit aktiviertem
+Recorder und nicht ausgeschlossenen Sensoren nach einiger Betriebszeit die
+24-h-Historie und 7-Tage-Statistik kontrollieren. Bei einer Kollision mit dem
+Sidebar-Pfad `/stromnetz-live` bleiben vorhandene Panels unverändert; die
+Integrationsprotokolle nennen den Fehler.
+
 ## Fehler melden
 
 Fehlerberichte bitte mit Home-Assistant-Version, Integrationsversion/Branch, betroffener Entität, Zeitpunkt mit Zeitzone und redigierter Diagnose erstellen. Keine API-Schlüssel, privaten Zugangsdaten oder vollständigen unredigierten Netzwerkantworten anhängen. Die Last-Definition und Datenaktualität sind bekannte Einschränkungen; neue Beobachtungen hierzu ausdrücklich kennzeichnen.
