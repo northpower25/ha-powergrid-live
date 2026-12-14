@@ -178,6 +178,14 @@ def test_negative_window_active_upcoming_and_open_ended() -> None:
     assert result.negative_window.open_ended
 
 
+def test_negative_window_end_is_unknown_when_followed_by_gap() -> None:
+    price = _price(_day(), [20.0, -1.0, None, 20.0])
+    result = analyze_prices(price, datetime(2026, 6, 1, 1, 30, tzinfo=BERLIN), BERLIN)
+    assert result.negative_window is not None
+    assert result.negative_window.open_ended
+    assert result.negative_window.end == datetime(2026, 6, 1, 2, tzinfo=BERLIN)
+
+
 def test_zero_price_is_not_negative() -> None:
     price = _price(_day(), [0.0] * 24)
     result = analyze_prices(price, datetime(2026, 6, 1, 5, tzinfo=BERLIN), BERLIN)

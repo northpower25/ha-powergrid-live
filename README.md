@@ -19,9 +19,23 @@ Aus der Energy-Charts-Day-Ahead-Zeitreihe (DE-LU) berechnet das Modul `analysis.
 | `sensor.stromnetz_live_price_next_expensive_hour` | Beginn der teuersten vollständigen Stunde ab jetzt. |
 | `binary_sensor.stromnetz_live_negative_price_window` | `on`, solange der Preis des aktuellen Intervalls kleiner als 0 ist (0 gilt nicht als negativ). |
 
-Die Zeitsensoren haben die Device Class `timestamp`; Attribute `window_start`, `window_end` und `average_price` beschreiben das Fenster. Der Binary Sensor liefert `window_start`/`window_end` des laufenden bzw. nächsten negativen Fensters sowie `window_open_ended`, falls das Ende noch nicht veröffentlicht ist.
+Die Zeitsensoren haben die Device Class `timestamp`; Attribute `window_start`, `window_end` und `average_price` beschreiben das Fenster. Der Binary Sensor liefert `window_start`/`window_end` des laufenden bzw. nächsten negativen Fensters sowie `window_open_ended`, falls das Ende wegen einer Lücke oder noch nicht veröffentlichter Daten unbekannt ist. In diesem Fall ist `window_end` nur das Ende des letzten bekannten negativen Intervalls.
 
-**Diagnoseattribute** jeder Analyse-Entität: `source` (Quelle), `calculation_time` (Berechnungszeitpunkt), `valid_until` (Zeitpunkt, ab dem der Wert nicht mehr gilt) und `price_zone` (Gebotszone, `DE-LU`).
+**Diagnoseattribute** jeder Preisanalyse-Entität: `source`, `source_endpoint`,
+`last_update` (letzter erfolgreicher Abruf der verwendeten Daten), `data_age`
+(Sekunden seit diesem Abruf zum Berechnungszeitpunkt), `confidence`
+(derzeit unbekannt / `null`), `calculation_time`, `valid_until` und
+`price_zone`. `input_generated_at`, `input_interval_minutes`, `input_start`,
+`input_end` (exklusiv), `input_count` und `input_unit` beschreiben die
+verwendete Preisreihe. Anfang, Ende und Anzahl garantieren keine Lückenfreiheit.
+Bei einer in der Zukunft liegenden Abrufzeit ist `data_age` unbekannt.
+Der authentifizierte HA-WebSocket `stromnetz_live/prices` liefert mit
+`entry_id` die verfügbaren Preiswerte des aktuellen und folgenden Tages in
+Quellzeitzone; er kann bei abweichender HA-Zeitzone oder älteren Daten nicht
+immer sämtliche Analyse-Eingänge wiedergeben. Einzelwerte werden nicht in
+jedem Entity-Attribut dupliziert. Ein vollständiger Eingabenachweis für alle
+Fälle bleibt offen. `valid_until` ist keine Garantie gegen nachträgliche
+Quellenrevisionen oder neu veröffentlichte Preise.
 
 **Fehlende Daten:** Es wird nie interpoliert. Tageswerte (Rang, Minimum, Maximum) benötigen alle Intervalle des lokalen Tages, sonst sind sie `unavailable`. Stunden mit fehlendem Intervall werden übersprungen, 3-Stunden-Blöcke dürfen keine Lücke enthalten. Ohne Preisintervall für den aktuellen Zeitpunkt sind Rang und negatives Fenster nicht verfügbar. Intervalle sind 15 oder 60 Minuten lang; Sommer-/Winterzeitumstellung (23/25 Stunden) wird berücksichtigt.
 
@@ -54,7 +68,7 @@ entities:
 
 - Netzfrequenz, Strommix, Erzeugung, Verbrauch, Grenzflüsse und verfügbare Marktdaten.
 - Einordnung von Netzsituation, Emissionen, Preisentwicklung und Prognosen mit nachvollziehbarer Herkunft und Aktualität.
-- Erklärbare, unverbindliche Empfehlungen sowie ein responsives Dashboard für Mobilgeräte, Tablets und Desktop.
+- Ein responsives Dashboard für Mobilgeräte, Tablets und Desktop; keine Handlungsempfehlungen für Energiemärkte.
 - Einrichtung und Optionen über Home Assistant, Diagnose und datensparsame Fehlerbehandlung.
 
 Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räumlicher Abdeckung und technischen Grenzen ab. Werte verschiedener Quellen sind nicht automatisch gleich aktuell oder methodisch vergleichbar.

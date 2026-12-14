@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -566,11 +566,27 @@ def analysis_attributes(
 ) -> dict[str, Any]:
     """Diagnostic attributes shared by all analysis entities."""
     valid_until = analysis.valid_until.get(key)
+    age = (
+        analysis.calculation_time.astimezone(UTC)
+        - analysis.last_update.astimezone(UTC)
+    ).total_seconds()
     attributes: dict[str, Any] = {
         "source": analysis.source,
+        "source_endpoint": analysis.source_endpoint,
+        "last_update": analysis.last_update.isoformat(),
+        "data_age": age if age >= 0 else None,
+        "confidence": None,
         "calculation_time": analysis.calculation_time.isoformat(),
         "valid_until": valid_until.isoformat() if valid_until else None,
         "price_zone": analysis.price_zone,
+        "input_generated_at": analysis.generated_at.isoformat(),
+        "input_interval_minutes": analysis.interval_minutes,
+        "input_start": (
+            analysis.input_start.isoformat() if analysis.input_start else None
+        ),
+        "input_end": analysis.input_end.isoformat() if analysis.input_end else None,
+        "input_count": analysis.input_count,
+        "input_unit": analysis.unit,
     }
     if window is not None:
         attributes.update(
