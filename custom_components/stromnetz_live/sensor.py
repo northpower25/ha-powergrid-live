@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -17,30 +18,63 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .coordinator import StromnetzLiveConfigEntry, StromnetzLiveCoordinator
+from .experimental import MODEL_VERSION, day_median, settings, signal, stress
 from .models import FrequencyData, GenerationData, LoadData, PriceData
 
 FREQUENCY_MAX_AGE = timedelta(minutes=10)
 POWER_MAX_AGE = timedelta(hours=3)
 
-RENEWABLE = frozenset({
-    "hydro_run_of_river", "biomass", "geothermal", "hydro_water_reservoir",
-    "wind_offshore", "wind_onshore", "solar", "others_renewable",
-    "waste_renewable",
-})
-FOSSIL = frozenset({
-    "fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_oil",
-    "fossil_coal_derived_gas", "fossil_gas",
-})
-OTHER = frozenset({
-    "hydro_pumped_storage", "nuclear", "others", "waste",
-    "others_conventional", "waste_non_renewable",
-})
-REQUIRED = frozenset({
-    "hydro_run_of_river", "biomass", "geothermal", "hydro_water_reservoir",
-    "wind_offshore", "wind_onshore", "solar", "fossil_brown_coal_lignite",
-    "fossil_hard_coal", "fossil_oil", "fossil_coal_derived_gas", "fossil_gas",
-    "hydro_pumped_storage", "others", "waste",
-})
+RENEWABLE = frozenset(
+    {
+        "hydro_run_of_river",
+        "biomass",
+        "geothermal",
+        "hydro_water_reservoir",
+        "wind_offshore",
+        "wind_onshore",
+        "solar",
+        "others_renewable",
+        "waste_renewable",
+    }
+)
+FOSSIL = frozenset(
+    {
+        "fossil_brown_coal_lignite",
+        "fossil_hard_coal",
+        "fossil_oil",
+        "fossil_coal_derived_gas",
+        "fossil_gas",
+    }
+)
+OTHER = frozenset(
+    {
+        "hydro_pumped_storage",
+        "nuclear",
+        "others",
+        "waste",
+        "others_conventional",
+        "waste_non_renewable",
+    }
+)
+REQUIRED = frozenset(
+    {
+        "hydro_run_of_river",
+        "biomass",
+        "geothermal",
+        "hydro_water_reservoir",
+        "wind_offshore",
+        "wind_onshore",
+        "solar",
+        "fossil_brown_coal_lignite",
+        "fossil_hard_coal",
+        "fossil_oil",
+        "fossil_coal_derived_gas",
+        "fossil_gas",
+        "hydro_pumped_storage",
+        "others",
+        "waste",
+    }
+)
 
 
 async def async_setup_entry(
@@ -50,15 +84,25 @@ async def async_setup_entry(
 ) -> None:
     """Create measurement and source-diagnostic sensors."""
     coordinator = entry.runtime_data
-    async_add_entities(
-        [StromnetzSensor(coordinator, entry.entry_id, key) for key in SENSOR_NAMES]
-        + [
-            SourceDiagnostic(coordinator, entry.entry_id, source, kind)
-            for source in ("frequency", "generation", "load", "price")
-            for kind in ("status", "last_success")
-        ]
-        + [CoordinatorDiagnostic(coordinator, entry.entry_id)]
+    entities: list[SensorEntity] = [
+        StromnetzSensor(coordinator, entry.entry_id, key) for key in SENSOR_NAMES
+    ]
+    entities.extend(
+        ExperimentalSensor(coordinator, entry.entry_id, key, entry.options)
+        for key in EXPERIMENTAL_NAMES
     )
+    entities.extend(
+        MixSensor(coordinator, entry.entry_id, key, share)
+        for key in MIX_SERIES
+        for share in (False, True)
+    )
+    entities.extend(
+        SourceDiagnostic(coordinator, entry.entry_id, source, kind)
+        for source in ("frequency", "generation", "load", "price")
+        for kind in ("status", "last_success")
+    )
+    entities.append(CoordinatorDiagnostic(coordinator, entry.entry_id))
+    async_add_entities(entities)
 
 
 SENSOR_NAMES = {
@@ -73,6 +117,27 @@ SENSOR_NAMES = {
     "load": "Last",
     "day_ahead_price": "Day Ahead Preis",
     "day_ahead_price_next_interval": "Day Ahead Preis Nächstes Intervall",
+}
+
+EXPERIMENTAL_NAMES = {
+    "powergrid_signal": "Stromampel (experimentell)",
+    "grid_stress_index": "Experimental Grid Stress Index",
+}
+
+MIX_SERIES = {
+    "gas": ("Gas", ("fossil_gas",)),
+    "lignite": ("Braunkohle", ("fossil_brown_coal_lignite",)),
+    "hard_coal": ("Steinkohle", ("fossil_hard_coal",)),
+    "biomass": ("Biomasse", ("biomass",)),
+    "hydro": ("Wasser", ("hydro_run_of_river", "hydro_water_reservoir")),
+    "pumped_storage": ("Pumpspeicher", ("hydro_pumped_storage",)),
+    "other": ("Sonstige", ("others",)),
+}
+
+MIX_NAMES = {
+    f"{key}_{'share_generation' if share else 'generation'}": name
+    for key, (name, _) in MIX_SERIES.items()
+    for share in (False, True)
 }
 
 
@@ -150,8 +215,10 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
                 return point.timestamp
             if not _fresh(point.timestamp, now, FREQUENCY_MAX_AGE):
                 return None
-            return point.value if self.key == "grid_frequency" else round(
-                point.value - 50, 6
+            return (
+                point.value
+                if self.key == "grid_frequency"
+                else round(point.value - 50, 6)
             )
         if self.key == "load":
             if data.load is None or not data.load.points:
@@ -243,8 +310,11 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
                 attributes["classification"] = "confirmed_fossil_lower_bound"
                 attributes["included_series"] = sorted(FOSSIL)
                 attributes["excluded_ambiguous_series"] = sorted(
-                    set(model.series) & {
-                        "others", "waste", "others_conventional",
+                    set(model.series)
+                    & {
+                        "others",
+                        "waste",
+                        "others_conventional",
                         "waste_non_renewable",
                     }
                 )
@@ -265,8 +335,11 @@ class SourceDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
-        self, coordinator: StromnetzLiveCoordinator, entry_id: str,
-        source: str, kind: str,
+        self,
+        coordinator: StromnetzLiveCoordinator,
+        entry_id: str,
+        source: str,
+        kind: str,
     ) -> None:
         super().__init__(coordinator)
         self.source = source
@@ -302,9 +375,7 @@ class CoordinatorDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorE
     _attr_name = "Stromnetz Live Coordinator Status"
     _attr_suggested_object_id = "stromnetz_live_coordinator_status"
 
-    def __init__(
-        self, coordinator: StromnetzLiveCoordinator, entry_id: str
-    ) -> None:
+    def __init__(self, coordinator: StromnetzLiveCoordinator, entry_id: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry_id}_coordinator_status"
 
@@ -315,3 +386,154 @@ class CoordinatorDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorE
     @property
     def native_value(self) -> str:
         return "ok" if self.coordinator.last_update_success else "error"
+
+
+class ExperimentalSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose versioned, explicitly non-official composite indicators."""
+
+    def __init__(
+        self,
+        coordinator: StromnetzLiveCoordinator,
+        entry_id: str,
+        key: str,
+        options: Mapping[str, Any],
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self.cfg = settings(options)
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {EXPERIMENTAL_NAMES[key]}"
+        self.inputs = {
+            item: StromnetzSensor(coordinator, entry_id, item)
+            for item in (
+                "renewables_share_generation",
+                "day_ahead_price",
+                "load",
+                "grid_frequency_deviation",
+            )
+        }
+        if key == "grid_stress_index":
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _result(self) -> tuple[str | float, str | None] | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        share = self.inputs["renewables_share_generation"].native_value
+        price = self.inputs["day_ahead_price"].native_value
+        if not isinstance(share, float | int) or not isinstance(price, float | int):
+            return None
+        if not 0 <= share <= 100:
+            return None
+        if self.key == "powergrid_signal":
+            if data.price is None:
+                return None
+            median = day_median(data.price, dt_util.utcnow())
+            if median is None:
+                return None
+            return signal(share, price, median, self.cfg), None
+        load = self.inputs["load"].native_value
+        deviation = self.inputs["grid_frequency_deviation"].native_value
+        if not isinstance(load, float | int) or not isinstance(deviation, float | int):
+            return None
+        return stress(load, deviation, share, price, self.cfg)
+
+    @property
+    def native_value(self) -> str | float | None:
+        result = self._result()
+        return result[0] if result else None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._result() is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        result = self._result()
+        return {
+            "calculation_model": "experimental",
+            "version": MODEL_VERSION,
+            "status": result[1] if result else None,
+            "parameters": self.cfg,
+            "disclaimer": "Not a grid security or grid operator assessment",
+        }
+
+
+class MixSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose a measured production series or its share of total generation."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: StromnetzLiveCoordinator,
+        entry_id: str,
+        category: str,
+        share: bool,
+    ) -> None:
+        super().__init__(coordinator)
+        name, self.series = MIX_SERIES[category]
+        self.share = share
+        key = f"{category}_{'share_generation' if share else 'generation'}"
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {name} {'Anteil' if share else 'Erzeugung'}"
+        self._attr_native_unit_of_measurement = (
+            PERCENTAGE if share else UnitOfPower.MEGA_WATT
+        )
+        if not share:
+            self._attr_device_class = SensorDeviceClass.POWER
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    @property
+    def native_value(self) -> float | None:
+        data = self.coordinator.data
+        if data is None or data.generation is None:
+            return None
+        generation = data.generation
+        points = [generation.series.get(key, ()) for key in self.series]
+        if any(not series for series in points):
+            return None
+        timestamp = points[0][-1].timestamp
+        if (
+            not _fresh(timestamp, dt_util.utcnow(), POWER_MAX_AGE)
+            or any(series[-1].timestamp != timestamp for series in points)
+            or any(series[-1].value < 0 for series in points)
+        ):
+            return None
+        value = sum(series[-1].value for series in points)
+        if self.share:
+            values = _generation_values(generation, dt_util.utcnow())
+            if values is None:
+                return None
+            total = sum(values.values())
+            return round(value * 100 / total, 2) if total > 0 else None
+        return round(value, 3)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attributes: dict[str, Any] = {
+            "calculation_model": "experimental",
+            "version": MODEL_VERSION,
+            "included_series": list(self.series),
+        }
+        data = self.coordinator.data
+        if data and data.generation:
+            generation = data.generation
+            attributes["source"] = generation.source.attribution
+            attributes["retrieved_at"] = generation.source.retrieved_at.isoformat()
+            points = generation.series.get(self.series[0], ())
+            if points:
+                attributes["data_timestamp"] = points[-1].timestamp.isoformat()
+        return attributes

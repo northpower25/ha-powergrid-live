@@ -32,6 +32,7 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 - [Projektentscheidungen](docs/DECISIONS.md)
 - [Release Notes v0.1.0-rc1](RELEASE_NOTES.md) · [Testanleitung](TESTING.md) · [Changelog](CHANGELOG.md)
 - [Dashboard-Implementierung](docs/DASHBOARD_IMPLEMENTATION.md) · [Langzeitstatistiken](docs/LONG_TERM_STATISTICS.md) · [Dashboard-Mockups](docs/DASHBOARD_SCREENSHOTS.md)
+- [Experimentelle Indikatoren](docs/EXPERIMENTAL_INDICATORS.md) · [Historie und Statistik](docs/HISTORY_AND_STATISTICS.md)
 - [Entwicklung](DEVELOPMENT.md) · [Mitwirken](CONTRIBUTING.md)
 
 Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für Daten, Marken und Inhalte Dritter gelten deren eigene Bedingungen.

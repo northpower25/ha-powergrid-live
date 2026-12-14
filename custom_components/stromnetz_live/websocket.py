@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import StromnetzLiveCoordinator
+from .experimental import MODEL_VERSION, price_plan
 
 REGISTERED = f"{DOMAIN}_websocket_registered"
 MAX_POINTS = 3000
@@ -67,6 +68,10 @@ async def websocket_prices(
             "retrieved_at": price.source.retrieved_at.isoformat(),
             "source": price.source.attribution,
             "available": bool(status and status.available),
+            "interval_minutes": price.interval_minutes,
+            "planner": price_plan(price, dt_util.utcnow()),
+            "calculation_model": "experimental",
+            "version": MODEL_VERSION,
             "points": points,
         },
     )
