@@ -4,7 +4,7 @@ Eigenständige Home-Assistant-Integration für netz- und energiewirtschaftliche 
 
 ## Projektphase
 
-**Entwicklungsstand:** Die Integration fragt Energy-Charts ab und stellt erste Sensoren für Frequenz, Erzeugung, Last und Day-Ahead-Preise sowie Diagnose bereit. Die Lastreihe wurde für das MVP mit dokumentierten Einschränkungen akzeptiert. Ein HACS-Release oder ein mitgeliefertes Dashboard gibt es noch nicht.
+**Entwicklungsstand:** Die Integration fragt Energy-Charts ab und stellt Sensoren für Frequenz, Erzeugung, Last und Day-Ahead-Preise sowie Diagnose bereit. Die Lastreihe wurde für das MVP mit dokumentierten Einschränkungen akzeptiert. Ein eigenes Sidebar-Panel wird bei erfolgreicher Einrichtung registriert; ein HACS-Release ist noch nicht veröffentlicht.
 
 ## Geplanter Funktionsumfang
 
@@ -31,6 +31,7 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 - [Coordinator-Fehlertoleranz](docs/FAULT_TOLERANCE.md)
 - [Projektentscheidungen](docs/DECISIONS.md)
 - [Release Notes v0.1.0-rc1](RELEASE_NOTES.md) · [Testanleitung](TESTING.md) · [Changelog](CHANGELOG.md)
+- [Dashboard-Implementierung](docs/DASHBOARD_IMPLEMENTATION.md) · [Langzeitstatistiken](docs/LONG_TERM_STATISTICS.md) · [Dashboard-Mockups](docs/DASHBOARD_SCREENSHOTS.md)
 - [Entwicklung](DEVELOPMENT.md) · [Mitwirken](CONTRIBUTING.md)
 
 Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für Daten, Marken und Inhalte Dritter gelten deren eigene Bedingungen.

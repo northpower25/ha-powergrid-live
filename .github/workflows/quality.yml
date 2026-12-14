@@ -25,6 +25,10 @@ jobs:
         run: node -e "JSON.parse(require('node:fs').readFileSync('hacs.json', 'utf8'))"
       - name: Ruff ausführen
         run: ruff check .
+      - name: Dashboard-JavaScript prüfen
+        run: |
+          node --input-type=module --check < custom_components/stromnetz_live/www/stromnetz_live_card/stromnetz-live-panel.js
+          node --test tests/test_dashboard_frontend.cjs
       - name: MyPy bei vorhandenem Python-Code ausführen
         shell: bash
         run: |

@@ -1,0 +1,239 @@
+"""Install and conservatively update the integration-owned sidebar panel."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from pathlib import Path
+from typing import Any
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
+from .coordinator import StromnetzLiveConfigEntry
+from .sensor import SENSOR_NAMES
+from .websocket import async_register_websocket
+
+LOGGER = logging.getLogger(__name__)
+URL_PATH = "stromnetz-live"
+ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
+PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=1"
+DASHBOARD_VERSION = 1
+STORE_KEY = f"{DOMAIN}.dashboard"
+STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
+SOURCES = ("frequency", "generation", "load", "price")
+DIAGNOSTICS = (
+    *(f"{source}_{kind}" for source in SOURCES for kind in ("status", "last_success")),
+    "coordinator_status",
+)
+
+
+def _fingerprint(config: dict[str, Any]) -> str:
+    encoded = json.dumps(config, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
+    registry = er.async_get(hass)
+    result = {}
+    for key in (*SENSOR_NAMES, *DIAGNOSTICS):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_{key}")
+        if entity_id is None:
+            raise HomeAssistantError(f"Dashboard entity is not registered: {key}")
+        result[key] = entity_id
+    return result
+
+
+def _history(ids: dict[str, str], keys: list[str], hours: float) -> dict[str, Any]:
+    return {
+        "type": "history-graph",
+        "hours_to_show": hours,
+        "entities": [ids[key] for key in keys],
+    }
+
+
+def _statistics(ids: dict[str, str], keys: list[str]) -> dict[str, Any]:
+    return {
+        "type": "statistics-graph",
+        "period": "day",
+        "days_to_show": 7,
+        "stat_types": ["mean"],
+        "entities": [ids[key] for key in keys],
+    }
+
+
+def dashboard_config(ids: dict[str, str], entry_id: str) -> dict[str, Any]:
+    """Build cards with actual registry IDs, never assumed display names."""
+
+    def card(mode: str) -> dict[str, Any]:
+        return {
+            "type": "custom:stromnetz-live-card",
+            "mode": mode,
+            "entities": ids,
+            "entry_id": entry_id,
+        }
+
+    mix = [
+        "renewables_share_generation",
+        "wind_share_generation",
+        "solar_share_generation",
+        "fossil_share_generation",
+    ]
+    return {
+        "title": "Stromnetz Live",
+        "views": [
+            {
+                "title": "Übersicht",
+                "path": "overview",
+                "icon": "mdi:view-dashboard",
+                "cards": [
+                    card("overview"),
+                    _history(ids, ["load", "generation_total"], 24),
+                ],
+            },
+            {
+                "title": "Strommix",
+                "path": "mix",
+                "icon": "mdi:chart-donut",
+                "cards": [card("mix"), _history(ids, mix, 24), _statistics(ids, mix)],
+            },
+            {
+                "title": "Netzfrequenz",
+                "path": "frequency",
+                "icon": "mdi:sine-wave",
+                "cards": [
+                    card("frequency"),
+                    _history(ids, ["grid_frequency"], 0.5),
+                    _history(ids, ["grid_frequency"], 24),
+                ],
+            },
+            {
+                "title": "Markt",
+                "path": "market",
+                "icon": "mdi:currency-eur",
+                "cards": [card("market"), _history(ids, ["day_ahead_price"], 24)],
+            },
+            {
+                "title": "Systemstatus",
+                "path": "status",
+                "icon": "mdi:heart-pulse",
+                "cards": [
+                    card("status"),
+                    {
+                        "type": "entities",
+                        "title": "Diagnose",
+                        "entities": [
+                            ids["grid_frequency_updated"],
+                            *(ids[key] for key in DIAGNOSTICS),
+                        ],
+                    },
+                ],
+            },
+        ],
+    }
+
+
+async def _async_register_panel(hass: HomeAssistant, config: dict[str, Any]) -> None:
+    """Register or refresh only the panel owned by this integration."""
+    if not hass.data.get(STATIC_REGISTERED):
+        asset_dir = Path(__file__).parent / "www" / "stromnetz_live_card"
+        await hass.http.async_register_static_paths(
+            [
+                StaticPathConfig(
+                    ASSET_PATH,
+                    str(asset_dir / "stromnetz-live-card.js"),
+                    cache_headers=False,
+                ),
+                StaticPathConfig(
+                    PANEL_ASSET_PATH,
+                    str(asset_dir / "stromnetz-live-panel.js"),
+                    cache_headers=False,
+                ),
+            ]
+        )
+        hass.data[STATIC_REGISTERED] = True
+    async_register_websocket(hass)
+    panels = hass.data.get(frontend.DATA_PANELS, {})
+    existing = panels.get(URL_PATH)
+    owned = hass.data.get(PANEL_REGISTERED)
+    if existing is not None:
+        same_config = bool(
+            existing.config and existing.config.get("dashboard") == config
+        )
+        if existing is not owned:
+            raise HomeAssistantError(f"Sidebar path {URL_PATH} is already in use")
+        if same_config:
+            return
+        frontend.async_remove_panel(hass, URL_PATH)
+        hass.data.pop(PANEL_REGISTERED, None)
+    try:
+        await panel_custom.async_register_panel(
+            hass,
+            frontend_url_path=URL_PATH,
+            webcomponent_name="stromnetz-live-panel",
+            sidebar_title="Stromnetz Live",
+            sidebar_icon="mdi:transmission-tower",
+            module_url=MODULE_URL,
+            config={"dashboard": config},
+            require_admin=False,
+        )
+    except ValueError as err:
+        raise HomeAssistantError(f"Unable to register panel {URL_PATH}") from err
+    hass.data[PANEL_REGISTERED] = hass.data[frontend.DATA_PANELS][URL_PATH]
+
+
+async def async_restore_dashboard(hass: HomeAssistant) -> None:
+    """Restore a previously installed panel even if the first API refresh fails."""
+    store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
+    saved = await store.async_load()
+    if not saved:
+        return
+    config = saved.get("config")
+    if not isinstance(config, dict) or not isinstance(config.get("views"), list):
+        raise HomeAssistantError("Stored dashboard configuration is invalid")
+    await _async_register_panel(hass, config)
+
+
+async def async_setup_dashboard(
+    hass: HomeAssistant, entry: StromnetzLiveConfigEntry
+) -> None:
+    """Create or migrate the integration-owned panel."""
+    store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
+    saved = await store.async_load()
+    config = dashboard_config(_entity_ids(hass, entry.entry_id), entry.entry_id)
+    if saved and (
+        not isinstance(saved.get("config"), dict)
+        or _fingerprint(saved["config"]) != saved.get("fingerprint")
+    ):
+        if not isinstance(saved.get("config"), dict):
+            raise HomeAssistantError("Stored dashboard configuration is invalid")
+        LOGGER.warning("Dashboard was customized; automatic migration skipped")
+        config = saved["config"]
+    elif (
+        not saved
+        or saved.get("version") != DASHBOARD_VERSION
+        or saved["config"] != config
+    ):
+        await store.async_save(
+            {
+                "version": DASHBOARD_VERSION,
+                "fingerprint": _fingerprint(config),
+                "config": config,
+            }
+        )
+    await _async_register_panel(hass, config)
+
+
+def async_unload_dashboard(hass: HomeAssistant) -> None:
+    """Remove only our own sidebar registration; retain the configuration."""
+    owned = hass.data.pop(PANEL_REGISTERED, None)
+    if owned and hass.data.get(frontend.DATA_PANELS, {}).get(URL_PATH) is owned:
+        frontend.async_remove_panel(hass, URL_PATH)

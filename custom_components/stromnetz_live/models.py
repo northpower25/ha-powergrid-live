@@ -258,7 +258,7 @@ class LoadData:
 
 @dataclass(frozen=True, slots=True)
 class PriceData:
-    """Current and next available day-ahead price intervals."""
+    """Validated day-ahead price intervals and selected current/next points."""
 
     bidding_zone: str
     unit: str
@@ -267,6 +267,7 @@ class PriceData:
     generated_at: datetime
     current: DataPoint | None
     next_interval: DataPoint | None
+    points: tuple[DataPoint, ...]
     license: str
     source: SourceInfo
 
@@ -360,6 +361,7 @@ class PriceData:
             generated_at=generated_at,
             current=current,
             next_interval=next_interval,
+            points=points,
             license=license_value,
             source=SourceInfo(
                 provider=ENERGY_CHARTS_ATTRIBUTION,
