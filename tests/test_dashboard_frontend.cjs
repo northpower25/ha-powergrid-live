@@ -72,3 +72,45 @@ test("market data reloads when the source status changes", () => {
   card.hass = hass;
   assert.equal(requests, 2);
 });
+
+test("analysis values render rank, local time and negative window notice", () => {
+  const card = makeCard();
+  card.config = {
+    entities: {
+      price_current_rank: "sensor.rank",
+      price_next_cheapest_hour: "sensor.cheap",
+      negative_price_window: "binary_sensor.neg",
+    },
+  };
+  card._hass = {
+    config: { time_zone: "Europe/Berlin" },
+    locale: { language: "de" },
+    states: {
+      "sensor.rank": { state: "3", attributes: { rank_total: 96 } },
+      "sensor.cheap": {
+        state: "2026-06-01T01:00:00+00:00",
+        attributes: {
+          device_class: "timestamp",
+          window_end: "2026-06-01T02:00:00+00:00",
+        },
+      },
+      "binary_sensor.neg": {
+        state: "on",
+        attributes: { window_end: "2026-06-01T12:00:00+02:00", window_open_ended: false },
+      },
+    },
+  };
+  assert.equal(card.value("price_current_rank"), "3 von 96");
+  assert.match(card.value("price_next_cheapest_hour"), /03:00.03:00|03:00–04:00/);
+  const texts = [];
+  card.node = (_tag, _className, text) => {
+    if (text) texts.push(text);
+    return { append() {} };
+  };
+  card.negativeWindow({ append() {} });
+  assert.match(texts[0], /Negatives Preisfenster aktiv bis .*12:00/);
+  card._hass.states["binary_sensor.neg"] = { state: "unavailable", attributes: {} };
+  texts.length = 0;
+  card.negativeWindow({ append() {} });
+  assert.match(texts[0], /nicht verfügbar/);
+});

@@ -17,14 +17,19 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .coordinator import StromnetzLiveConfigEntry
-from .sensor import EXPERIMENTAL_NAMES, MIX_NAMES, SENSOR_NAMES
+from .sensor import (
+    ANALYSIS_NAMES,
+    EXPERIMENTAL_NAMES,
+    MIX_NAMES,
+    SENSOR_NAMES,
+)
 from .websocket import async_register_websocket
 
 LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=3"
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=4"
 DASHBOARD_VERSION = 2
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
@@ -44,11 +49,25 @@ def _fingerprint(config: dict[str, Any]) -> str:
 def _entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
     registry = er.async_get(hass)
     result = {}
-    for key in (*SENSOR_NAMES, *EXPERIMENTAL_NAMES, *MIX_NAMES, *DIAGNOSTICS):
+    for key in (
+        *SENSOR_NAMES,
+        *ANALYSIS_NAMES,
+        *EXPERIMENTAL_NAMES,
+        *MIX_NAMES,
+        *DIAGNOSTICS,
+    ):
         entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_{key}")
         if entity_id is None:
             raise HomeAssistantError(f"Dashboard entity is not registered: {key}")
         result[key] = entity_id
+    entity_id = registry.async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{entry_id}_negative_price_window"
+    )
+    if entity_id is None:
+        raise HomeAssistantError(
+            "Dashboard entity is not registered: negative_price_window"
+        )
+    result["negative_price_window"] = entity_id
     return result
 
 
