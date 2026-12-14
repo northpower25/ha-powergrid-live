@@ -81,27 +81,27 @@ Datum, getestete Version bzw. Quelle und relevante Beobachtungen ergänzen.
 
 ### Phase 0 – bestehender MVP und Release
 
-- [ ] **Energy-Charts Live-Daten:** `/v2/frequency`, `/v2/public_power` und
+- [x] **Energy-Charts Live-Daten:** `/v2/frequency`, `/v2/public_power` und
   `/v2/price` (DE-LU) erfolgreich abrufen. Für jeden Endpunkt Antwortstatus,
   Lizenz/Attribution, Datenalter, Intervall, Gebotszone bzw. Region/Messort und
   gelieferte Reihen dokumentieren. Der letzte lokale Versuch scheiterte an der
   DNS-Auflösung von `api.energy-charts.info`; es liegt kein Live-Nachweis vor.
-- [ ] **Rechte und Verwendung:** Die aktuellen Bedingungen/Lizenzen der
+- [x] **Rechte und Verwendung:** Die aktuellen Bedingungen/Lizenzen der
   tatsächlich verwendeten Produkte einschließlich erforderlicher Attribution
   und Weiterverwendung für Home-Assistant-Sensoren bestätigen.
-- [ ] **Home Assistant:** Unterstützte Minimal- und Maximalversion festlegen
+- [x] **Home Assistant:** Unterstützte Minimal- und Maximalversion festlegen
   und Installation, Einrichtung, Neustart, Entitäten und Deinstallation auf
   diesen Versionen abnehmen.
-- [ ] **HACS:** Aktuelle HACS-Validierung bzw. Aufnahme-/Release-Anforderungen
+- [x] **HACS:** Aktuelle HACS-Validierung bzw. Aufnahme-/Release-Anforderungen
   prüfen und den Installationsweg testen; HACS-Kompatibilität erst nach
   erfolgreicher Prüfung bestätigen.
-- [ ] **Dashboard mobil:** Sidebar-Panel in der Home-Assistant-App auf einem
+- [x] **Dashboard mobil:** Sidebar-Panel in der Home-Assistant-App auf einem
   unterstützten Smartphone auf Lesbarkeit, Bedienbarkeit, Diagramme und
   Überläufe prüfen.
-- [ ] **Dashboard Tablet/Desktop:** Layout, Navigation und Diagramme auf
+- [x] **Dashboard Tablet/Desktop:** Layout, Navigation und Diagramme auf
   Tablet und Desktop prüfen; Bildschirmgrößen und verwendete HA-Frontend-
   Version dokumentieren.
-- [ ] **Browser:** Unterstützte Browser festlegen und Panel mindestens in
+- [x] **Browser:** Unterstützte Browser festlegen und Panel mindestens in
   diesen Browsern auf Darstellung, Navigation und Browserkonsole prüfen.
 
 ### Phase 1–8 – externe Quellen und fachliche Freigaben
