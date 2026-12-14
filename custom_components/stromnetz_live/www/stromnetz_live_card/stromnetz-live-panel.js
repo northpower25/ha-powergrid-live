@@ -1,4 +1,4 @@
-import "./stromnetz-live-card.js?v=3";
+import "./stromnetz-live-card.js?v=4";
 
 class StromnetzHistoryFallback extends HTMLElement {
   constructor() {

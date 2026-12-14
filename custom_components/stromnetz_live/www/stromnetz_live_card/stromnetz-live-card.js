@@ -10,6 +10,12 @@ const LABELS = {
   fossil_share_generation: ["Fossil (Untergrenze)", "mdi:factory"],
   day_ahead_price: ["Börsenpreis jetzt", "mdi:currency-eur"],
   day_ahead_price_next_interval: ["Nächstes Preisintervall", "mdi:clock-outline"],
+  price_current_rank: ["Preis-Rang aktuell", "mdi:podium"],
+  price_next_cheapest_hour: ["Günstigste Stunde", "mdi:arrow-down-bold-circle-outline"],
+  price_next_cheapest_3h_start: ["Günstigste 3 Stunden", "mdi:clock-time-three-outline"],
+  price_next_expensive_hour: ["Teuerste Stunde", "mdi:arrow-up-bold-circle-outline"],
+  price_today_min: ["Tagesminimum", "mdi:arrow-collapse-down"],
+  price_today_max: ["Tagesmaximum", "mdi:arrow-collapse-up"],
   powergrid_signal: ["Stromampel (experimentell)", "mdi:traffic-light"],
   grid_stress_index: ["Experimental Grid Stress Index", "mdi:gauge"],
   gas_generation: ["Gas", "mdi:fire"],
@@ -93,6 +99,11 @@ class StromnetzLiveCard extends HTMLElement {
   value(key) {
     const state = this.state(key);
     if (!state || ["unknown", "unavailable"].includes(state.state)) return "Nicht verfügbar";
+    if (state.attributes.device_class === "timestamp") return this.timestamp(state);
+    if (key === "price_current_rank") {
+      const total = state.attributes.rank_total;
+      return total ? `${state.state} von ${total}` : state.state;
+    }
     const n = Number(state.state);
     const value = Number.isFinite(n)
       ? new Intl.NumberFormat(this._hass.locale?.language || "de", {
@@ -100,6 +111,38 @@ class StromnetzLiveCard extends HTMLElement {
         }).format(n)
       : state.state;
     return `${value}${state.attributes.unit_of_measurement ? ` ${state.attributes.unit_of_measurement}` : ""}`;
+  }
+
+  timestamp(state) {
+    const when = new Date(state.state);
+    if (Number.isNaN(when.valueOf())) return state.state;
+    const end = state.attributes.window_end ? new Date(state.attributes.window_end) : null;
+    const options = { timeZone: this._hass.config?.time_zone, hour: "2-digit", minute: "2-digit" };
+    const language = this._hass.locale?.language || "de";
+    const day = new Intl.DateTimeFormat(language, { ...options, weekday: "short" }).format(when);
+    const range = end && !Number.isNaN(end.valueOf())
+      ? `–${new Intl.DateTimeFormat(language, options).format(end)}` : "";
+    return `${day}${range}`;
+  }
+
+  negativeWindow(parent) {
+    const state = this.state("negative_price_window");
+    if (!state || ["unknown", "unavailable"].includes(state.state)) {
+      parent.append(this.node("p", "", "Negatives Preisfenster: nicht verfügbar (fehlende Preisintervalle)."));
+      return;
+    }
+    const attrs = state.attributes;
+    const language = this._hass.locale?.language || "de";
+    const fmt = (iso) => new Intl.DateTimeFormat(language, {
+      timeZone: this._hass.config?.time_zone, weekday: "short", hour: "2-digit", minute: "2-digit",
+    }).format(new Date(iso));
+    let text = "Aktuell kein negatives Preisfenster.";
+    if (state.state === "on") {
+      text = `Negatives Preisfenster aktiv${attrs.window_end ? ` bis ${fmt(attrs.window_end)}` : ""}${attrs.window_open_ended ? " (Ende noch nicht veröffentlicht)" : ""}.`;
+    } else if (attrs.window_start) {
+      text = `Nächstes negatives Preisfenster: ${fmt(attrs.window_start)}–${fmt(attrs.window_end)}.`;
+    }
+    parent.append(this.node("p", state.state === "on" ? "negative" : "", text));
   }
 
   info(key) {
@@ -218,7 +261,7 @@ class StromnetzLiveCard extends HTMLElement {
     symbol.setAttribute("icon", icon);
     const value = this.node("span", "value", this.value(key));
     const state = this.state(key);
-    if (key.startsWith("day_ahead_price") && state &&
+    if ((key.startsWith("day_ahead_price") || key === "price_today_min") && state &&
         state.state !== "unavailable" && Number(state.state) < 0) {
       value.classList.add("negative");
     }
@@ -323,9 +366,12 @@ class StromnetzLiveCard extends HTMLElement {
       : mode === "mix"
         ? ["renewables_share_generation", "wind_share_generation", "solar_share_generation", "fossil_share_generation",
            ...["gas", "lignite", "hard_coal", "biomass", "hydro", "pumped_storage", "other"].flatMap((key) => [`${key}_generation`, `${key}_share_generation`])]
-        : ["day_ahead_price", "day_ahead_price_next_interval"];
+        : ["day_ahead_price", "day_ahead_price_next_interval",
+           ...(mode === "market" ? ["price_next_cheapest_hour", "price_next_cheapest_3h_start",
+             "price_next_expensive_hour", "price_current_rank", "price_today_min", "price_today_max"] : [])];
     if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
-    if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten."));
+    if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten. Die Analysewerte sind keine Handlungsempfehlungen."));
+    if (mode === "market") this.negativeWindow(card);
     const grid = this.node("div", "grid");
     for (const key of keys) grid.append(this.tile(key));
     card.append(grid);

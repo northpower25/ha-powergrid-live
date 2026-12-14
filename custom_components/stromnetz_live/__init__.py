@@ -13,6 +13,7 @@ from .dashboard import (
     async_unload_dashboard,
 )
 
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 LOGGER = logging.getLogger(__name__)
 
 
@@ -28,7 +29,7 @@ async def async_setup_entry(
     except HomeAssistantError:
         LOGGER.exception("Could not restore the Stromnetz Live dashboard")
     await coordinator.async_config_entry_first_refresh()
-    await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     try:
         await async_setup_dashboard(hass, entry)
     except HomeAssistantError:
@@ -48,7 +49,7 @@ async def async_unload_entry(
 ) -> bool:
     """Unload the sensor platform."""
     unloaded = await hass.config_entries.async_unload_platforms(
-        entry, [Platform.SENSOR]
+        entry, PLATFORMS
     )
     if unloaded:
         async_unload_dashboard(hass)

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Neues Modul `analysis.py` und Analyse-Sensoren für Preis-Rang, Tagesminimum/-maximum, günstigste/teuerste Stunde, günstigste 3 Stunden und negatives Preisfenster (`binary_sensor`). Nur Analysewerte, keine Empfehlungen; die Recommendation Engine bleibt deaktiviert.
+- Marktansicht des Panels um diese Werte erweitert.
+
 ## v0.1.0-rc1
 
 Erster testbarer Release Candidate der Home-Assistant-Integration.

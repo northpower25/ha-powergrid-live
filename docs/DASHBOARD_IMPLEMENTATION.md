@@ -24,7 +24,7 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 | Übersicht | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, Quellen-/Coordinator-Status, Last-/Erzeugungsverlauf 24 h |
 | Strommix | vier bisherige Anteile sowie Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
 | Netzfrequenz | Wert, Sollwert 50 Hz, Abweichung, Orientierung und 30-min-/24-h-Verlauf; Messort Freiburg |
-| Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
+| Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Analysekacheln (günstigste Stunde/3 Stunden, teuerste Stunde, Preis-Rang, Tagesmin/-max) und Hinweis auf negatives Preisfenster, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
 | Systemstatus | Status, Datenalter soweit Zeitstempel vorhanden, alle zehn Diagnoseentitäten einschließlich Messzeitpunkt und Coordinator-Status |
 
 Die Frequenzzonen sind reine Anzeigeorientierung: normal bei einer absoluten

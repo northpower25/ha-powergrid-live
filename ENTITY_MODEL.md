@@ -112,6 +112,17 @@ Es handelt sich um methodisch ausgewiesene Schätzungen, nicht um gemessene indi
 | `sensor.stromnetz_live_estimated_household_price` | EUR/kWh | measurement | – | – |
 | `binary_sensor.stromnetz_live_negative_day_ahead_price` | – | – | – | – |
 
+Umgesetzte Analyse-Entitäten (ohne Empfehlungen, siehe [README](README.md#analyse-sensoren-preisanalyse)); das negative Preisfenster wird als `binary_sensor.stromnetz_live_negative_price_window` bereitgestellt, nicht als oben konzipierter `…_negative_day_ahead_price`:
+
+| Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
+|---|---|---|---|---|
+| `sensor.stromnetz_live_price_current_rank` | Rang (einheitenlos) | – | – | – |
+| `sensor.stromnetz_live_price_today_min` / `…_today_max` | EUR/MWh | – | – | – |
+| `sensor.stromnetz_live_price_next_cheapest_hour` / `…_next_cheapest_3h_start` / `…_next_expensive_hour` | Zeitstempel | – | timestamp | – |
+| `binary_sensor.stromnetz_live_negative_price_window` | – | – | – | – |
+
+Alle tragen die Attribute `source`, `calculation_time`, `valid_until` und `price_zone`.
+
 Gebotszone, Preisintervall und Zeitpunkt der Veröffentlichung sind anzugeben. Negative Preise sind zulässig. Der geschätzte Haushaltswert setzt individuell nachvollziehbare Preisbestandteile voraus und ist kein garantierter Tarif; bei fehlender Grundlage entfällt er.
 
 ## Prognosen

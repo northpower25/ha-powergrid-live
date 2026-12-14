@@ -17,6 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .analysis import PriceAnalysis, PriceWindow, analyze_prices
 from .coordinator import StromnetzLiveConfigEntry, StromnetzLiveCoordinator
 from .experimental import MODEL_VERSION, day_median, settings, signal, stress
 from .models import FrequencyData, GenerationData, LoadData, PriceData
@@ -92,6 +93,9 @@ async def async_setup_entry(
         for key in EXPERIMENTAL_NAMES
     )
     entities.extend(
+        AnalysisSensor(coordinator, entry.entry_id, key) for key in ANALYSIS_NAMES
+    )
+    entities.extend(
         MixSensor(coordinator, entry.entry_id, key, share)
         for key in MIX_SERIES
         for share in (False, True)
@@ -123,6 +127,16 @@ EXPERIMENTAL_NAMES = {
     "powergrid_signal": "Stromampel (experimentell)",
     "grid_stress_index": "Experimental Grid Stress Index",
 }
+
+ANALYSIS_NAMES = {
+    "price_current_rank": "Preis Rang aktuell",
+    "price_today_min": "Preis Tagesminimum",
+    "price_today_max": "Preis Tagesmaximum",
+    "price_next_cheapest_hour": "Preis Nächste günstigste Stunde",
+    "price_next_cheapest_3h_start": "Preis Nächste günstigste 3 Stunden Start",
+    "price_next_expensive_hour": "Preis Nächste teuerste Stunde",
+}
+NEGATIVE_WINDOW_NAME = "Negatives Preisfenster"
 
 MIX_SERIES = {
     "gas": ("Gas", ("fossil_gas",)),
@@ -536,4 +550,94 @@ class MixSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
             points = generation.series.get(self.series[0], ())
             if points:
                 attributes["data_timestamp"] = points[-1].timestamp.isoformat()
+        return attributes
+
+
+def current_analysis(coordinator: StromnetzLiveCoordinator) -> PriceAnalysis | None:
+    """Analyse the retained Energy-Charts price series in HA local time."""
+    data = coordinator.data
+    if data is None or data.price is None:
+        return None
+    return analyze_prices(data.price, dt_util.utcnow(), dt_util.get_default_time_zone())
+
+
+def analysis_attributes(
+    analysis: PriceAnalysis, key: str, window: PriceWindow | None = None
+) -> dict[str, Any]:
+    """Diagnostic attributes shared by all analysis entities."""
+    valid_until = analysis.valid_until.get(key)
+    attributes: dict[str, Any] = {
+        "source": analysis.source,
+        "calculation_time": analysis.calculation_time.isoformat(),
+        "valid_until": valid_until.isoformat() if valid_until else None,
+        "price_zone": analysis.price_zone,
+    }
+    if window is not None:
+        attributes.update(
+            window_start=window.start.isoformat(),
+            window_end=window.end.isoformat(),
+            average_price=window.average,
+            unit=analysis.unit,
+        )
+    return attributes
+
+
+class AnalysisSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Analysis value derived from the day-ahead series; never a recommendation."""
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {ANALYSIS_NAMES[key]}"
+        if key in ("price_today_min", "price_today_max"):
+            self._attr_native_unit_of_measurement = "EUR/MWh"
+        elif key != "price_current_rank":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _window(self, analysis: PriceAnalysis) -> PriceWindow | None:
+        return {
+            "price_next_cheapest_hour": analysis.next_cheapest_hour,
+            "price_next_cheapest_3h_start": analysis.next_cheapest_3h,
+            "price_next_expensive_hour": analysis.next_expensive_hour,
+        }.get(self.key)
+
+    def _value(self, analysis: PriceAnalysis) -> int | float | datetime | None:
+        if self.key == "price_current_rank":
+            return analysis.current_rank
+        if self.key == "price_today_min":
+            return analysis.today_min
+        if self.key == "price_today_max":
+            return analysis.today_max
+        window = self._window(analysis)
+        return window.start if window else None
+
+    @property
+    def native_value(self) -> int | float | datetime | None:
+        analysis = current_analysis(self.coordinator)
+        return self._value(analysis) if analysis else None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        analysis = current_analysis(self.coordinator)
+        if analysis is None:
+            return {}
+        attributes = analysis_attributes(
+            analysis,
+            self.key.removeprefix("price_").removesuffix("_start"),
+            self._window(analysis),
+        )
+        if self.key == "price_current_rank":
+            attributes["rank_total"] = analysis.rank_total
+            attributes["rank_order"] = "1 = cheapest interval of the local day"
         return attributes

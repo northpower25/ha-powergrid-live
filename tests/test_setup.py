@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.components import frontend
@@ -49,6 +50,7 @@ from custom_components.stromnetz_live.models import (
     PriceData,
 )
 from custom_components.stromnetz_live.sensor import (
+    ANALYSIS_NAMES,
     EXPERIMENTAL_NAMES,
     MIX_NAMES,
     MIX_SERIES,
@@ -170,7 +172,11 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         assert f"{entry.entry_id}_load" in unique_ids
         assert f"{entry.entry_id}_load_status" in unique_ids
         assert len(registered_entities) == (
-            len(SENSOR_NAMES) + len(EXPERIMENTAL_NAMES) + len(MIX_NAMES) + 9
+            len(SENSOR_NAMES)
+            + len(ANALYSIS_NAMES)
+            + len(EXPERIMENTAL_NAMES)
+            + len(MIX_NAMES)
+            + 10
         )
         for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES):
             assert hass.states.get(f"sensor.stromnetz_live_{key}") is not None
@@ -847,3 +853,70 @@ async def test_indicator_options_validate_in_ha(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["signal_yellow_share"] == 20
+
+
+async def test_analysis_entities_expose_values_and_diagnostics(
+    hass: HomeAssistant,
+) -> None:
+    """Analysis sensors use the full-day price series, local time and no advice."""
+    client, mock = _mock_api_client()
+    assert mock.async_get_price_data.return_value is not None
+    base = mock.async_get_price_data.return_value
+    start = datetime(2026, 12, 13, tzinfo=ZoneInfo("Europe/Berlin"))
+    values = [50.0] * 96
+    values[4 * 22 : 4 * 23] = [-2.0] * 4
+    values[4 * 3 : 4 * 6] = [10.0] * 12
+    values[4 * 12 : 4 * 13] = [200.0] * 4
+    points = tuple(
+        DataPoint(start + timedelta(minutes=15 * i), v) for i, v in enumerate(values)
+    )
+    mock.async_get_price_data.return_value = replace(
+        base, interval_minutes=15, current=points[0], next_interval=points[1],
+        points=points,
+    )
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    entry = MockConfigEntry(domain=DOMAIN, title="Stromnetz Live")
+    entry.add_to_hass(hass)
+    now = datetime(2026, 12, 13, 2, 50, tzinfo=ZoneInfo("Europe/Berlin"))
+    with (
+        patch(
+            "custom_components.stromnetz_live.coordinator.EnergyChartsClient",
+            return_value=client,
+        ),
+        patch(
+            "custom_components.stromnetz_live.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+            return_value=now,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        rank = hass.states.get("sensor.stromnetz_live_price_current_rank")
+        assert rank is not None and rank.state == "17"
+        assert rank.attributes["rank_total"] == 96
+        low = hass.states.get("sensor.stromnetz_live_price_today_min")
+        high = hass.states.get("sensor.stromnetz_live_price_today_max")
+        assert low is not None and low.state == "-2.0"
+        assert high is not None and high.state == "200.0"
+        expensive = hass.states.get("sensor.stromnetz_live_price_next_expensive_hour")
+        assert expensive is not None
+        assert expensive.attributes["device_class"] == "timestamp"
+        assert expensive.attributes["window_start"] is not None
+        window = hass.states.get("binary_sensor.stromnetz_live_negative_price_window")
+        assert window is not None and window.state == "off"
+        assert window.attributes["window_start"].startswith("2026-12-13T22:00:00+01:00")
+        for key in ANALYSIS_NAMES:
+            state = hass.states.get(f"sensor.stromnetz_live_{key}")
+            assert state is not None
+            for attribute in (
+                "source",
+                "calculation_time",
+                "valid_until",
+                "price_zone",
+            ):
+                assert attribute in state.attributes
+            assert state.attributes["price_zone"] == "DE-LU"
+        assert "recommendation" not in str(rank.attributes).lower()
