@@ -83,7 +83,7 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 ## Dokumentation
 
 - [Datenquellen und Recherche](SOURCES.md) · [Architektur](ARCHITECTURE.md) · [Entitätenkonzept](ENTITY_MODEL.md)
-- [Dashboardkonzept](DASHBOARD_CONCEPT.md) · [Roadmap](ROADMAP.md)
+- [Dashboardkonzept](DASHBOARD_CONCEPT.md) · [Roadmap](ROADMAP.md) · [Feature-Gap-Analyse](feature_gap_analyse.md)
 - [MVP-Definition](MVP.md) · [Energy-Charts-Implementierungsplan](docs/IMPLEMENTATION_PLAN.md)
 - [Energy-Charts-Adapter und Antwortmodelle](docs/ENERGY_CHARTS.md)
 - [Coordinator-Fehlertoleranz](docs/FAULT_TOLERANCE.md)
