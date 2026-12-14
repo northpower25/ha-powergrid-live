@@ -4,7 +4,7 @@ Eigenständige Home-Assistant-Integration für netz- und energiewirtschaftliche 
 
 ## Projektphase
 
-**Basisintegration:** Die Integration besitzt ein Home-Assistant-Manifest, lässt sich über einen einfachen Config Flow einrichten und stellt Diagnoseinformationen bereit. Es werden derzeit keine externen Datenquellen abgefragt; es gibt noch keine Sensorplattformen, Sensorwerte oder ausgelieferten Dashboards. Ein HACS-Release ist noch nicht veröffentlicht.
+**Entwicklungsstand:** Die Integration fragt Energy-Charts ab und stellt erste Sensoren für Frequenz, Erzeugung, Last und Day-Ahead-Preise sowie Diagnose bereit. Die Lastreihe wurde für das MVP mit dokumentierten Einschränkungen akzeptiert. Ein HACS-Release oder ein mitgeliefertes Dashboard gibt es noch nicht.
 
 ## Geplanter Funktionsumfang
 
@@ -27,6 +27,10 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 - [Datenquellen und Recherche](SOURCES.md) · [Architektur](ARCHITECTURE.md) · [Entitätenkonzept](ENTITY_MODEL.md)
 - [Dashboardkonzept](DASHBOARD_CONCEPT.md) · [Roadmap](ROADMAP.md)
 - [MVP-Definition](MVP.md) · [Energy-Charts-Implementierungsplan](docs/IMPLEMENTATION_PLAN.md)
+- [Energy-Charts-Adapter und Antwortmodelle](docs/ENERGY_CHARTS.md)
+- [Coordinator-Fehlertoleranz](docs/FAULT_TOLERANCE.md)
+- [Projektentscheidungen](docs/DECISIONS.md)
+- [Release Notes v0.1.0-rc1](RELEASE_NOTES.md) · [Testanleitung](TESTING.md) · [Changelog](CHANGELOG.md)
 - [Entwicklung](DEVELOPMENT.md) · [Mitwirken](CONTRIBUTING.md)
 
 Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für Daten, Marken und Inhalte Dritter gelten deren eigene Bedingungen.

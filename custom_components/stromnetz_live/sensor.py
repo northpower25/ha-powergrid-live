@@ -1,0 +1,285 @@
+"""MVP sensors for Energy-Charts observations."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfFrequency, UnitOfPower
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
+
+from .coordinator import StromnetzLiveConfigEntry, StromnetzLiveCoordinator
+from .models import FrequencyData, GenerationData, LoadData, PriceData
+
+FREQUENCY_MAX_AGE = timedelta(minutes=10)
+POWER_MAX_AGE = timedelta(hours=3)
+
+RENEWABLE = frozenset({
+    "hydro_run_of_river", "biomass", "geothermal", "hydro_water_reservoir",
+    "wind_offshore", "wind_onshore", "solar", "others_renewable",
+    "waste_renewable",
+})
+FOSSIL = frozenset({
+    "fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_oil",
+    "fossil_coal_derived_gas", "fossil_gas", "others_conventional",
+    "waste_non_renewable",
+})
+OTHER = frozenset({"hydro_pumped_storage", "nuclear", "others", "waste"})
+REQUIRED = frozenset({
+    "hydro_run_of_river", "biomass", "geothermal", "hydro_water_reservoir",
+    "wind_offshore", "wind_onshore", "solar", "fossil_brown_coal_lignite",
+    "fossil_hard_coal", "fossil_oil", "fossil_coal_derived_gas", "fossil_gas",
+    "hydro_pumped_storage", "others", "waste",
+})
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: StromnetzLiveConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Create measurement and source-diagnostic sensors."""
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [StromnetzSensor(coordinator, entry.entry_id, key) for key in SENSOR_NAMES]
+        + [
+            SourceDiagnostic(coordinator, entry.entry_id, source, kind)
+            for source in ("frequency", "generation", "load", "price")
+            for kind in ("status", "last_success")
+        ]
+    )
+
+
+SENSOR_NAMES = {
+    "grid_frequency": "Netzfrequenz",
+    "grid_frequency_deviation": "Netzfrequenz Abweichung",
+    "grid_frequency_updated": "Netzfrequenz Messzeit",
+    "generation_total": "Erzeugung Gesamt",
+    "renewables_share_generation": "Erneuerbare Anteil Erzeugung",
+    "wind_share_generation": "Wind Anteil Erzeugung",
+    "solar_share_generation": "Solar Anteil Erzeugung",
+    "fossil_share_generation": "Fossil Anteil Erzeugung",
+    "load": "Last",
+    "day_ahead_price": "Day Ahead Preis",
+    "day_ahead_price_next_interval": "Day Ahead Preis Nächstes Intervall",
+}
+
+
+def _fresh(timestamp: datetime, now: datetime, max_age: timedelta) -> bool:
+    return timedelta(0) <= now - timestamp <= max_age
+
+
+def _generation_values(data: GenerationData, now: datetime) -> dict[str, float] | None:
+    """Use only a complete, classified set of simultaneous production series."""
+    ids = set(data.series)
+    if not REQUIRED <= ids or not ids <= RENEWABLE | FOSSIL | OTHER:
+        return None
+    if "waste" in ids and ids & {"waste_renewable", "waste_non_renewable"}:
+        return None
+    if "others" in ids and ids & {"others_renewable", "others_conventional"}:
+        return None
+    if any(not points for points in data.series.values()):
+        return None
+    timestamp = max(points[-1].timestamp for points in data.series.values())
+    if not _fresh(timestamp, now, POWER_MAX_AGE):
+        return None
+    if any(points[-1].timestamp != timestamp for points in data.series.values()):
+        return None
+    values = {key: points[-1].value for key, points in data.series.items()}
+    if any(value < 0 for value in values.values()):
+        return None
+    return values
+
+
+class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose one value without presenting stale observations as current."""
+
+    _attr_has_entity_name = False
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {SENSOR_NAMES[key]}"
+        if key == "grid_frequency_updated":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        elif key.startswith("grid_frequency"):
+            self._attr_native_unit_of_measurement = UnitOfFrequency.HERTZ
+            self._attr_device_class = SensorDeviceClass.FREQUENCY
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key in ("load", "generation_total"):
+            self._attr_native_unit_of_measurement = UnitOfPower.MEGA_WATT
+            self._attr_device_class = SensorDeviceClass.POWER
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif "share_generation" in key:
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        else:
+            self._attr_native_unit_of_measurement = "EUR/MWh"
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    @property
+    def native_value(self) -> float | datetime | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        now = dt_util.utcnow()
+        if self.key.startswith("grid_frequency"):
+            if data.frequency is None or not data.frequency.points:
+                return None
+            point = data.frequency.points[-1]
+            if self.key == "grid_frequency_updated":
+                return point.timestamp
+            if not _fresh(point.timestamp, now, FREQUENCY_MAX_AGE):
+                return None
+            return point.value if self.key == "grid_frequency" else round(
+                point.value - 50, 6
+            )
+        if self.key == "load":
+            if data.load is None or not data.load.points:
+                return None
+            point = data.load.points[-1]
+            return point.value if _fresh(point.timestamp, now, POWER_MAX_AGE) else None
+        if self.key.startswith("day_ahead_price"):
+            if data.price is None:
+                return None
+            price = data.price
+            interval = timedelta(minutes=price.interval_minutes)
+            current = price.current
+            next_point = price.next_interval
+            if (
+                current is None
+                or not current.timestamp <= now < current.timestamp + interval
+            ):
+                return None
+            if self.key == "day_ahead_price":
+                return current.value
+            if (
+                next_point is None
+                or next_point.timestamp != current.timestamp + interval
+            ):
+                return None
+            return next_point.value
+        if data.generation is None:
+            return None
+        values = _generation_values(data.generation, now)
+        if values is None:
+            return None
+        total = sum(values.values())
+        if self.key == "generation_total":
+            return round(total, 3)
+        if total <= 0:
+            return None
+        if self.key == "renewables_share_generation":
+            share = data.generation.renewable_share_generation
+            timestamp = next(iter(data.generation.series.values()))[-1].timestamp
+            if share and share[-1].timestamp == timestamp:
+                return share[-1].value
+            if values.get("waste", 0) or values.get("others", 0):
+                return None
+            selected = RENEWABLE
+        elif self.key == "fossil_share_generation":
+            if values.get("waste", 0) or values.get("others", 0):
+                return None
+            selected = FOSSIL
+        elif self.key == "wind_share_generation":
+            selected = frozenset({"wind_onshore", "wind_offshore"})
+        else:
+            selected = frozenset({"solar"})
+        return round(sum(values.get(key, 0) for key in selected) * 100 / total, 2)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data
+        if data is None:
+            return {}
+        model: FrequencyData | GenerationData | LoadData | PriceData | None
+        if self.key.startswith("grid_frequency"):
+            model = data.frequency
+            points = model.points if model else ()
+        elif self.key == "load":
+            model = data.load
+            points = model.points if model else ()
+        elif self.key.startswith("day_ahead_price"):
+            model = data.price
+            points = ()
+        else:
+            model = data.generation
+            points = ()
+        if model is None:
+            return {}
+        attributes: dict[str, Any] = {
+            "source": model.source.attribution,
+            "source_endpoint": model.source.endpoint,
+            "retrieved_at": model.source.retrieved_at.isoformat(),
+        }
+        if points:
+            attributes["data_timestamp"] = points[-1].timestamp.isoformat()
+        if isinstance(model, GenerationData) and model.series:
+            timestamps = [p[-1].timestamp for p in model.series.values() if p]
+            if timestamps:
+                attributes["data_timestamp"] = max(timestamps).isoformat()
+        if isinstance(model, PriceData):
+            point = (
+                model.next_interval
+                if self.key == "day_ahead_price_next_interval"
+                else model.current
+            )
+            if point:
+                attributes["data_timestamp"] = point.timestamp.isoformat()
+        return attributes
+
+
+class SourceDiagnostic(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose the last source outcome and successful retrieval timestamp."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str,
+        source: str, kind: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self.source = source
+        self.kind = kind
+        key = f"{source}_{kind}"
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {source} {kind}"
+        if kind == "last_success":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.source}_{self.kind}"
+
+    @property
+    def available(self) -> bool:
+        return self.source in self.coordinator.source_status
+
+    @property
+    def native_value(self) -> str | datetime | None:
+        status = self.coordinator.source_status.get(self.source)
+        if status is None:
+            return None
+        if self.kind == "last_success":
+            return status.last_success
+        return "ok" if status.available else "error"

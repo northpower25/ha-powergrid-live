@@ -24,6 +24,46 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": (
                 coordinator.last_update_success if coordinator is not None else None
             ),
+            "sources": (
+                {
+                    source: {
+                        "available": status.available,
+                        "last_attempt": status.last_attempt.isoformat(),
+                        "last_success": (
+                            status.last_success.isoformat()
+                            if status.last_success is not None
+                            else None
+                        ),
+                        "last_error": status.last_error,
+                    }
+                    for source, status in coordinator.source_status.items()
+                }
+                if coordinator is not None
+                else {}
+            ),
         },
-        "external_requests_enabled": False,
+        "load": (
+            {
+                "data_timestamp": (
+                    coordinator.data.load.points[-1].timestamp.isoformat()
+                ),
+                "retrieved_at": coordinator.data.load.source.retrieved_at.isoformat(),
+                "endpoint": coordinator.data.load.source.endpoint,
+                "unit": coordinator.data.load.unit,
+                "country": coordinator.data.load.country,
+            }
+            if coordinator is not None
+            and coordinator.data is not None
+            and coordinator.data.load is not None
+            and coordinator.data.load.points
+            else None
+        ),
+        "renewable_share_error": (
+            coordinator.data.generation.renewable_share_error
+            if coordinator is not None
+            and coordinator.data is not None
+            and coordinator.data.generation is not None
+            else None
+        ),
+        "external_requests_enabled": True,
     }

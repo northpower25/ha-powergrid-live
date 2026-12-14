@@ -1,0 +1,36 @@
+{
+  "schema_version": "2.0",
+  "endpoint": "frequency",
+  "country": null,
+  "bidding_zone": null,
+  "timezone": "UTC",
+  "resolution": "PT1S",
+  "interval_minutes": 1,
+  "unit": "Hz",
+  "generated_at": "2026-12-13T21:40:00Z",
+  "available_from": "2026-12-13T21:35:00Z",
+  "available_until": "2026-12-13T21:40:00Z",
+  "series": [
+    {
+      "id": "frequency",
+      "name": "Grid frequency"
+    }
+  ],
+  "data": [
+    {
+      "timestamp": "2026-12-13T21:39:59Z",
+      "values": {
+        "frequency": 50.012
+      }
+    },
+    {
+      "timestamp": "2026-12-13T21:40:00Z",
+      "values": {
+        "frequency": 50.009
+      }
+    }
+  ],
+  "attributes": {},
+  "license": "CC BY 4.0, attribution: Energy-Charts.info",
+  "deprecated": false
+}
