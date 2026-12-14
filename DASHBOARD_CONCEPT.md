@@ -23,3 +23,10 @@ Voraussetzungen und die Eignung jeder Entität.
 Empfehlungen, lokale Auswertungen und Karten bleiben zukünftige Themen; sie
 werden nicht dargestellt oder durch erfundene Daten ersetzt. Fehlende
 Messwerte und noch nicht veröffentlichte Preisintervalle bleiben unbekannt.
+
+Für Dashboard V2 sind zusätzlich die Ansichten Stromflüsse, Prognosen, Wetter,
+Nachhaltigkeit und Gasspeicher vorgesehen. Sie sind noch nicht implementiert
+und hängen von den Quellen- und Methodikfreigaben der
+[Roadmap](ROADMAP.md) ab. Mobile Nutzbarkeit sämtlicher Diagramme und
+Quellenangabe samt `last_update` für alle Sensoren sind noch zu prüfen und
+gegebenenfalls umzusetzen.

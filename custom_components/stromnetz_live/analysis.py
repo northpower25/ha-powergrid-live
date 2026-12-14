@@ -39,6 +39,13 @@ class PriceAnalysis:
     source: str
     price_zone: str
     unit: str
+    source_endpoint: str
+    last_update: datetime
+    generated_at: datetime
+    interval_minutes: int
+    input_start: datetime | None
+    input_end: datetime | None
+    input_count: int
     current_rank: int | None = None
     rank_total: int | None = None
     today_min: float | None = None
@@ -104,7 +111,6 @@ def _negative_window(
         run = [start] if points[start] < 0 else []
     if run:
         runs.append(run)
-    last_end = max(points) + interval if points else None
     for candidate in runs:
         end = candidate[-1] + interval
         if end > now:
@@ -112,7 +118,7 @@ def _negative_window(
                 candidate[0].astimezone(zone),
                 end.astimezone(zone),
                 candidate[0] <= now,
-                end == last_end,
+                end not in points,
             )
     return None
 
@@ -191,6 +197,13 @@ def analyze_prices(price: PriceData, now: datetime, zone: tzinfo) -> PriceAnalys
         source=price.source.attribution,
         price_zone=price.bidding_zone,
         unit=price.unit,
+        source_endpoint=price.source.endpoint,
+        last_update=price.source.retrieved_at,
+        generated_at=price.generated_at,
+        interval_minutes=price.interval_minutes,
+        input_start=min(points).astimezone(zone) if points else None,
+        input_end=(max(points) + interval).astimezone(zone) if points else None,
+        input_count=len(points),
         valid_until=valid,
         **values,
     )

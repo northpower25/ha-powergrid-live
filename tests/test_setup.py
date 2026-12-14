@@ -26,6 +26,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_recorder_block_till_done,
 )
 
+from custom_components.stromnetz_live.analysis import analyze_prices
 from custom_components.stromnetz_live.const import DOMAIN
 from custom_components.stromnetz_live.coordinator import StromnetzLiveCoordinator
 from custom_components.stromnetz_live.dashboard import (
@@ -59,6 +60,7 @@ from custom_components.stromnetz_live.sensor import (
     ExperimentalSensor,
     MixSensor,
     StromnetzSensor,
+    analysis_attributes,
 )
 from custom_components.stromnetz_live.websocket import websocket_prices
 
@@ -872,7 +874,12 @@ async def test_analysis_entities_expose_values_and_diagnostics(
     )
     mock.async_get_price_data.return_value = replace(
         base, interval_minutes=15, current=points[0], next_interval=points[1],
-        points=points,
+        points=points, source=replace(
+            base.source,
+            retrieved_at=datetime(
+                2026, 12, 13, 1, 50, tzinfo=ZoneInfo("Europe/Berlin")
+            ),
+        ),
     )
     await hass.config.async_set_time_zone("Europe/Berlin")
     entry = MockConfigEntry(domain=DOMAIN, title="Stromnetz Live")
@@ -913,10 +920,42 @@ async def test_analysis_entities_expose_values_and_diagnostics(
             assert state is not None
             for attribute in (
                 "source",
+                "last_update",
+                "data_age",
+                "confidence",
                 "calculation_time",
                 "valid_until",
                 "price_zone",
+                "input_start",
+                "input_end",
+                "input_count",
+                "input_interval_minutes",
             ):
                 assert attribute in state.attributes
             assert state.attributes["price_zone"] == "DE-LU"
+            assert state.attributes["data_age"] == 3600
+            assert state.attributes["confidence"] is None
+            assert state.attributes["input_count"] == 96
+            assert state.attributes["input_interval_minutes"] == 15
+        assert window.attributes["last_update"] == rank.attributes["last_update"]
+        assert window.attributes["data_age"] == 3600
+        assert window.attributes["confidence"] is None
         assert "recommendation" not in str(rank.attributes).lower()
+
+
+def test_analysis_data_age_uses_elapsed_time_and_rejects_future_timestamp() -> None:
+    """DST transitions and clock skew must not produce misleading age values."""
+    price = _make_data().price
+    assert price is not None
+    zone = ZoneInfo("Europe/Berlin")
+    now = datetime(2026, 3, 29, 3, 30, tzinfo=zone)
+    price = replace(
+        price, source=replace(price.source, retrieved_at=now - timedelta(hours=2))
+    )
+    analysis = analyze_prices(price, now, zone)
+    assert analysis_attributes(analysis, "current_rank")["data_age"] == 3600
+    price = replace(
+        price, source=replace(price.source, retrieved_at=now + timedelta(minutes=1))
+    )
+    analysis = analyze_prices(price, now, zone)
+    assert analysis_attributes(analysis, "current_rank")["data_age"] is None

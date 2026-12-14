@@ -121,7 +121,10 @@ Umgesetzte Analyse-Entitäten (ohne Empfehlungen, siehe [README](README.md#analy
 | `sensor.stromnetz_live_price_next_cheapest_hour` / `…_next_cheapest_3h_start` / `…_next_expensive_hour` | Zeitstempel | – | timestamp | – |
 | `binary_sensor.stromnetz_live_negative_price_window` | – | – | – | – |
 
-Alle tragen die Attribute `source`, `calculation_time`, `valid_until` und `price_zone`.
+Die Preisanalyse-Entitäten tragen `source`, `last_update`, `data_age`,
+`confidence`, `calculation_time`, `valid_until`, `price_zone` und Metadaten
+der Preis-Eingangsreihe. `confidence` ist noch nicht definiert und daher
+`null`; zur Bedeutung und den Grenzen siehe [README](README.md#analyse-sensoren-preisanalyse).
 
 Gebotszone, Preisintervall und Zeitpunkt der Veröffentlichung sind anzugeben. Negative Preise sind zulässig. Der geschätzte Haushaltswert setzt individuell nachvollziehbare Preisbestandteile voraus und ist kein garantierter Tarif; bei fehlender Grundlage entfällt er.
 
