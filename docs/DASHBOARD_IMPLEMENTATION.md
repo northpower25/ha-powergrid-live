@@ -30,7 +30,9 @@ Die Frequenzzonen sind reine Anzeigeorientierung: normal bei einer absoluten
 Abweichung unter 0,05 Hz, Beobachtung unter 0,2 Hz, darüber kritisch.
 Sie sind **keine** Schutzfunktion oder Bewertung der bundesweiten Netzsicherheit.
 Wind und Solar sind Teil des EE-Anteils und dürfen nicht mit diesem addiert
-werden. Nicht verfügbare Daten bleiben unbekannt.
+werden. Fossil ist als Untergrenze gekennzeichnet und umfasst nur eindeutig
+fossile Kategorien; siehe [Fossilklassifikation](FOSSIL_CLASSIFICATION.md).
+Nicht verfügbare Daten bleiben unbekannt.
 
 Die Marktansicht zeigt die bereits von Energy-Charts abgefragte, validierte
 DE-LU-Day-Ahead-Reihe – keine Preisprognose und keinen Haushalts-Endpreis.

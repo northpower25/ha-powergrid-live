@@ -36,6 +36,19 @@ test("unavailable values are not presented as zero", () => {
   assert.match(card.value("load"), /-3,4 EUR\/MWh/);
 });
 
+test("fossil tile identifies its value as a lower bound", () => {
+  const card = makeCard();
+  const texts = [];
+  card.config = { entities: { fossil_share_generation: "sensor.fossil" } };
+  card._hass = { states: { "sensor.fossil": { state: "33.33", attributes: {} } } };
+  card.node = (_tag, _className, text) => {
+    if (text) texts.push(text);
+    return { type: "", setAttribute() {}, append() {}, addEventListener() {} };
+  };
+  card.tile("fossil_share_generation");
+  assert.ok(texts.includes("Fossil (Untergrenze)"));
+});
+
 test("market data reloads when the source status changes", () => {
   const card = makeCard();
   card.config = {

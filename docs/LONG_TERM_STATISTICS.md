@@ -42,6 +42,10 @@ Statistik-Metadaten. `unknown`/`unavailable` erzeugen keine Nullwerte.
 Preisintervallwert; er ist keine Historie bereits gelieferter Preise und keine
 vollständige Zukunftskurve.
 
+Für `fossil_share_generation` gilt seit der Umstellung auf eindeutig fossile
+Reihen eine Untergrenze. Ältere aufgezeichnete Werte können auf einer anderen
+Klassifikation beruhen; bestehende Statistiken werden nicht neu berechnet.
+
 `measurement` erzeugt Min/Max/Mittelwerte, keinen Energiezähler und keine
 Summenstatistik. Negative Preise und Frequenzabweichungen sind zulässig;
 `total_increasing` wäre falsch. `monetary` ist für einen Preis **pro MWh** keine

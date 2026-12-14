@@ -58,6 +58,30 @@ async def async_get_config_entry_diagnostics(
             and coordinator.data.load.points
             else None
         ),
+        "generation": (
+            {
+                "retrieved_at": (
+                    coordinator.data.generation.source.retrieved_at.isoformat()
+                ),
+                "generated_at": coordinator.data.generation.generated_at.isoformat(),
+                "unit": coordinator.data.generation.unit,
+                "series": {
+                    series_id: (
+                        {
+                            "timestamp": points[-1].timestamp.isoformat(),
+                            "value": points[-1].value,
+                        }
+                        if points
+                        else None
+                    )
+                    for series_id, points in coordinator.data.generation.series.items()
+                },
+            }
+            if coordinator is not None
+            and coordinator.data is not None
+            and coordinator.data.generation is not None
+            else None
+        ),
         "renewable_share_error": (
             coordinator.data.generation.renewable_share_error
             if coordinator is not None
