@@ -70,3 +70,74 @@ Zusätzliche Abrufe können Rate-Limits, Aktualisierungszeiten und Speicherbedar
 erhöhen. Zeitstempel von Messung, Prognose, Veröffentlichung und Abruf sind
 getrennt zu behandeln. Neue Quellen oder Phasen werden erst aktiviert, wenn
 deren jeweilige Daten- und Betriebsgrenzen verifiziert sind.
+
+## Prüfpunkte für Nutzerfreigabe
+
+Die folgenden Abnahmen erfordern Zugang zu einer laufenden Home-Assistant-
+Installation, einer Umgebung mit funktionierendem Netzwerkzugang oder eine
+fachliche Freigabe durch den Betreiber. Bis die Ergebnisse dokumentiert sind,
+bleiben die betreffenden Release-Gates offen. Zu jedem Punkt bitte Ergebnis,
+Datum, getestete Version bzw. Quelle und relevante Beobachtungen ergänzen.
+
+### Phase 0 – bestehender MVP und Release
+
+- [ ] **Energy-Charts Live-Daten:** `/v2/frequency`, `/v2/public_power` und
+  `/v2/price` (DE-LU) erfolgreich abrufen. Für jeden Endpunkt Antwortstatus,
+  Lizenz/Attribution, Datenalter, Intervall, Gebotszone bzw. Region/Messort und
+  gelieferte Reihen dokumentieren. Der letzte lokale Versuch scheiterte an der
+  DNS-Auflösung von `api.energy-charts.info`; es liegt kein Live-Nachweis vor.
+- [ ] **Rechte und Verwendung:** Die aktuellen Bedingungen/Lizenzen der
+  tatsächlich verwendeten Produkte einschließlich erforderlicher Attribution
+  und Weiterverwendung für Home-Assistant-Sensoren bestätigen.
+- [ ] **Home Assistant:** Unterstützte Minimal- und Maximalversion festlegen
+  und Installation, Einrichtung, Neustart, Entitäten und Deinstallation auf
+  diesen Versionen abnehmen.
+- [ ] **HACS:** Aktuelle HACS-Validierung bzw. Aufnahme-/Release-Anforderungen
+  prüfen und den Installationsweg testen; HACS-Kompatibilität erst nach
+  erfolgreicher Prüfung bestätigen.
+- [ ] **Dashboard mobil:** Sidebar-Panel in der Home-Assistant-App auf einem
+  unterstützten Smartphone auf Lesbarkeit, Bedienbarkeit, Diagramme und
+  Überläufe prüfen.
+- [ ] **Dashboard Tablet/Desktop:** Layout, Navigation und Diagramme auf
+  Tablet und Desktop prüfen; Bildschirmgrößen und verwendete HA-Frontend-
+  Version dokumentieren.
+- [ ] **Browser:** Unterstützte Browser festlegen und Panel mindestens in
+  diesen Browsern auf Darstellung, Navigation und Browserkonsole prüfen.
+
+### Phase 1–8 – externe Quellen und fachliche Freigaben
+
+- [ ] **Stromflüsse / ENTSO-E:** API-Zugang und Token-Verwendung, Nutzungsrechte,
+  Gebiete/Grenzen, Richtung und Vorzeichen, Handels- oder physikalischer
+  Flusstyp, Zeitauflösung und Aktualisierungsverzug mit konkreten Beispielen
+  bestätigen. Beide Flusstypen dürfen nicht vermischt werden.
+- [ ] **Energy-Charts als optionale Flussquelle:** Nur falls gewünscht, die
+  Semantik und Abdeckung der gelieferten Flussreihen getrennt von ENTSO-E
+  belegen; keinen automatischen Quellenwechsel freigeben.
+- [ ] **Prognosen:** Aktuelle Energy-Charts-Forecast-Antworten, Lizenz,
+  Reihen, räumlichen Bezug, Einheiten, Ausgabezeit und Prognosehorizont
+  prüfen. Bestätigen, dass Ist- und Prognosewerte getrennt ausgewiesen werden;
+  fehlende Intervalle bleiben fehlend.
+- [ ] **Wetter/Warnungen:** DWD-Produkte, Lizenz, Warngebietsbezug,
+  Gültigkeitszeiten und benötigte Standortangaben prüfen. Datenschutz und
+  Opt-in-Verhalten in der Einrichtung freigeben. Bright Sky nur separat nach
+  Nachweis kompatibler Semantik und Nutzungsbedingungen zulassen.
+- [ ] **Nachhaltigkeit:** Datenquelle und Bilanzgrenzen für CO₂-Intensität,
+  Erzeugung/Verbrauch, erneuerbaren Anteil und Importe fachlich bestätigen.
+  Für einen Eco Score zusätzlich Normalisierung, Referenzwerte,
+  Kompatibilität der Zeit-/Gebietsbezüge, Umgang mit fehlenden Werten und
+  Rundung freigeben; ohne vollständige Definition keinen Score veröffentlichen.
+- [ ] **Gasspeicher / GIE AGSI+:** API-Zugang, Lizenz, Land, Einheit,
+  Veröffentlichungszeit und Veröffentlichungsverzug prüfen. Die Definition
+  „24 h“ als Vergleich des aktuellen Tagesstands mit dem Stand des Vortags
+  anhand verfügbarer Tagesdaten bestätigen. `gasspeicherstand.de` bleibt
+  ausgeschlossen.
+- [ ] **Energiemärkte:** Für Brent, WTI und TTF je eine konkrete zugelassene
+  Quelle und Lizenz sowie Preisart/Kontrakt, Währung, Einheit und
+  Aktualisierungszeit bestätigen. Daten dürfen nur Information sein, ohne
+  Empfehlungen oder Automatisierungen.
+- [ ] **Eco Score / Confidence:** Falls diese Kennzahlen freigegeben werden,
+  sicherstellen, dass Teilwerte und Eingangsdaten sichtbar sind und fehlende
+  bzw. veraltete Werte zu „nicht berechenbar“ führen statt zu Ersatzwerten.
+- [ ] **Release-Abnahme je Phase:** Nach Umsetzung jeder Phase Code, Tests,
+  Dokumentation, Dashboard, Diagnose und Datenherkunft gemeinsam prüfen und
+  erst danach die Phase als abgeschlossen markieren.
