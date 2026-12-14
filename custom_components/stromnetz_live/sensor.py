@@ -29,10 +29,12 @@ RENEWABLE = frozenset({
 })
 FOSSIL = frozenset({
     "fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_oil",
-    "fossil_coal_derived_gas", "fossil_gas", "others_conventional",
-    "waste_non_renewable",
+    "fossil_coal_derived_gas", "fossil_gas",
 })
-OTHER = frozenset({"hydro_pumped_storage", "nuclear", "others", "waste"})
+OTHER = frozenset({
+    "hydro_pumped_storage", "nuclear", "others", "waste",
+    "others_conventional", "waste_non_renewable",
+})
 REQUIRED = frozenset({
     "hydro_run_of_river", "biomass", "geothermal", "hydro_water_reservoir",
     "wind_offshore", "wind_onshore", "solar", "fossil_brown_coal_lignite",
@@ -67,7 +69,7 @@ SENSOR_NAMES = {
     "renewables_share_generation": "Erneuerbare Anteil Erzeugung",
     "wind_share_generation": "Wind Anteil Erzeugung",
     "solar_share_generation": "Solar Anteil Erzeugung",
-    "fossil_share_generation": "Fossil Anteil Erzeugung",
+    "fossil_share_generation": "Eindeutig fossiler Anteil Erzeugung (Untergrenze)",
     "load": "Last",
     "day_ahead_price": "Day Ahead Preis",
     "day_ahead_price_next_interval": "Day Ahead Preis Nächstes Intervall",
@@ -195,8 +197,6 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
                 return None
             selected = RENEWABLE
         elif self.key == "fossil_share_generation":
-            if values.get("waste", 0) or values.get("others", 0):
-                return None
             selected = FOSSIL
         elif self.key == "wind_share_generation":
             selected = frozenset({"wind_onshore", "wind_offshore"})
@@ -239,6 +239,15 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             timestamps = [p[-1].timestamp for p in model.series.values() if p]
             if timestamps:
                 attributes["data_timestamp"] = max(timestamps).isoformat()
+            if self.key == "fossil_share_generation":
+                attributes["classification"] = "confirmed_fossil_lower_bound"
+                attributes["included_series"] = sorted(FOSSIL)
+                attributes["excluded_ambiguous_series"] = sorted(
+                    set(model.series) & {
+                        "others", "waste", "others_conventional",
+                        "waste_non_renewable",
+                    }
+                )
         if isinstance(model, PriceData):
             point = (
                 model.next_interval

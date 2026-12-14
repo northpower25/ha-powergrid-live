@@ -24,7 +24,7 @@ LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=1"
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=2"
 DASHBOARD_VERSION = 1
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"

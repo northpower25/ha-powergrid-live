@@ -9,7 +9,7 @@ Ein nativer Lovelace-Dashboard-Editor ist für dieses Panel nicht vorhanden.
 | Ansicht | Aktueller Inhalt |
 |---|---|
 | Übersicht | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil und Preise; Quellen-/Coordinator-Status und Verlauf |
-| Strommix | EE-, Wind-, Solar- und Fossilanteil; Recorder-Historie und Langzeitstatistik |
+| Strommix | EE-, Wind- und Solaranteil sowie Fossil-Untergrenze; Recorder-Historie und Langzeitstatistik |
 | Netzfrequenz | Messwert, Sollwert, Abweichung, Orientierungszonen und Verläufe |
 | Markt | aktuelle/nächste Preise, verfügbare Day-Ahead-Reihe heute/morgen und Preisverlauf |
 | Systemstatus | Diagnosen, letzte erfolgreiche Abrufe und verfügbares Datenalter |

@@ -38,7 +38,7 @@ Dieser Release Candidate ist zum Testen vorgesehen. Ein Live-Aufruf einer Home-A
 
 - Frequenz hat vorläufig eine Frischegrenze von 10 Minuten; Last und Erzeugung 3 Stunden. Diese Grenzwerte sind Integrationsentscheidungen, keine Anbieterzusagen.
 - Preise werden nur während ihres jeweiligen Intervalls als aktuell angezeigt.
-- Fossilanteile können fehlen, wenn Reihen nicht vollständig klassifizierbar sind; Gesamterzeugung und weitere Anteile sind bei unvollständigen Daten ebenfalls bewusst nicht verfügbar.
+- Fossil zeigt eine Untergrenze aus eindeutig fossilen Reihen. Bei fehlenden, unbekannten, veralteten oder nicht zeitgleichen Reihen bleiben Gesamterzeugung und Anteile bewusst nicht verfügbar; siehe `docs/FOSSIL_CLASSIFICATION.md`.
 - Empfehlungen, Prognosen, Import-/Exportwerte und ein Dashboard sind nicht enthalten.
 - Nicht aus `unavailable` auf null Verbrauch oder null Erzeugung schließen. Abgelaufene Werte werden nicht als aktuelle Messung dargestellt.
 

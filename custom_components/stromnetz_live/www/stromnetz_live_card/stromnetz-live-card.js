@@ -7,7 +7,7 @@ const LABELS = {
   renewables_share_generation: ["Erneuerbare", "mdi:leaf"],
   wind_share_generation: ["Wind", "mdi:weather-windy"],
   solar_share_generation: ["Solar", "mdi:white-balance-sunny"],
-  fossil_share_generation: ["Fossil", "mdi:factory"],
+  fossil_share_generation: ["Fossil (Untergrenze)", "mdi:factory"],
   day_ahead_price: ["Börsenpreis jetzt", "mdi:currency-eur"],
   day_ahead_price_next_interval: ["Nächstes Preisintervall", "mdi:clock-outline"],
 };
@@ -292,7 +292,7 @@ class StromnetzLiveCard extends HTMLElement {
       : mode === "mix"
         ? ["renewables_share_generation", "wind_share_generation", "solar_share_generation", "fossil_share_generation"]
         : ["day_ahead_price", "day_ahead_price_next_interval"];
-    if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren."));
+    if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
     if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten."));
     const grid = this.node("div", "grid");
     for (const key of keys) grid.append(this.tile(key));

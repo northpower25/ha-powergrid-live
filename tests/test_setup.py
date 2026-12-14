@@ -309,6 +309,11 @@ async def test_diagnostics_do_not_include_config_entry_data(
     assert diagnostics["external_requests_enabled"] is True
     assert diagnostics["load"]["unit"] == "MW"
     assert diagnostics["load"]["data_timestamp"] == "2026-12-13T21:30:00+01:00"
+    assert diagnostics["generation"]["unit"] == "MW"
+    assert diagnostics["generation"]["series"]["fossil_gas"] == {
+        "timestamp": "2026-12-13T21:30:00+01:00",
+        "value": 5210.8,
+    }
     assert set(diagnostics["coordinator"]["sources"]) == {
         "frequency",
         "generation",
@@ -584,6 +589,61 @@ async def test_load_failure_retains_last_value_and_recovers(
     assert recovered.source_status["load"].last_error is None
 
 
+async def test_fossil_share_from_live_category_snapshot(hass: HomeAssistant) -> None:
+    """Calculate a fossil lower bound from the reported live category snapshot."""
+    timestamp = datetime.fromisoformat("2026-12-14T15:45:00+01:00")
+    live_values = {
+        "hydro_run_of_river": 1685.2,
+        "biomass": 4619.5,
+        "fossil_brown_coal_lignite": 11093.9,
+        "fossil_hard_coal": 6561.8,
+        "fossil_oil": 471.7,
+        "fossil_coal_derived_gas": 265.3,
+        "fossil_gas": 16960.9,
+        "geothermal": 13.2,
+        "hydro_water_reservoir": 25.6,
+        "hydro_pumped_storage": 1091.8,
+        "others": 221.9,
+        "waste": 1506.0,
+        "wind_offshore": 3731.8,
+        "wind_onshore": 13150.7,
+        "solar": 179.2,
+    }
+    client, _ = _mock_api_client()
+    coordinator = StromnetzLiveCoordinator(hass, client)
+    data = _make_data()
+    assert data.generation is not None
+    series = {
+        key: (DataPoint(timestamp, value),)
+        for key, value in live_values.items()
+    }
+    live_generation = replace(
+        data.generation,
+        series=series,
+        renewable_share_generation=(
+            DataPoint(timestamp, 39.9),
+        ),
+    )
+    coordinator.data = replace(data, generation=live_generation)
+
+    now = datetime.fromisoformat("2026-12-14T16:00:00+01:00")
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=now,
+    ):
+        sensor = StromnetzSensor(
+            coordinator, "entry", "fossil_share_generation"
+        )
+        assert sensor.native_value == 57.41
+        assert sensor.extra_state_attributes["classification"] == (
+            "confirmed_fossil_lower_bound"
+        )
+        assert sensor.extra_state_attributes["excluded_ambiguous_series"] == [
+            "others",
+            "waste",
+        ]
+
+
 async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
     """Compute only simultaneous, complete data and invalidate expired values."""
     client, _ = _mock_api_client()
@@ -627,17 +687,38 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
         assert value("fossil_share_generation") == 38.46
 
         values["waste"] = (DataPoint(timestamp, 1),)
-        assert value("fossil_share_generation") is None
+        values["others"] = (DataPoint(timestamp, 1),)
+        assert value("fossil_share_generation") == 33.33
+        fossil = StromnetzSensor(coordinator, "entry", "fossil_share_generation")
+        assert fossil.extra_state_attributes["classification"] == (
+            "confirmed_fossil_lower_bound"
+        )
+        assert fossil.extra_state_attributes["excluded_ambiguous_series"] == [
+            "others", "waste",
+        ]
         assert value("renewables_share_generation") == 51
         assert value("wind_share_generation") is not None
         values["unexpected"] = (DataPoint(timestamp, 1),)
         assert value("generation_total") is None
+        assert value("fossil_share_generation") is None
         del values["unexpected"]
         values["waste_renewable"] = (DataPoint(timestamp, 1),)
         assert value("generation_total") is None
+        assert value("fossil_share_generation") is None
         del values["waste_renewable"]
+        del values["fossil_gas"]
+        assert value("fossil_share_generation") is None
+        values["fossil_gas"] = (DataPoint(timestamp - timedelta(minutes=15), 1),)
+        assert value("fossil_share_generation") is None
+        values["fossil_gas"] = (DataPoint(timestamp, -1),)
+        assert value("fossil_share_generation") is None
+        values["fossil_gas"] = (DataPoint(timestamp, 1),)
         values["solar"] = ()
         assert value("generation_total") is None
+        values["solar"] = (DataPoint(timestamp, 1),)
+        for key in values:
+            values[key] = (DataPoint(timestamp, 0),)
+        assert value("fossil_share_generation") is None
         assert data.price is not None and data.price.next_interval is not None
         coordinator.data = replace(
             data,
