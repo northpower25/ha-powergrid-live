@@ -2,11 +2,11 @@
 
 ## Status und Struktur
 
-Die Basisintegration in `custom_components/stromnetz_live/` unterstützt Einrichtung, lokale Coordinator-Initialisierung und redigierte Diagnose, fragt aber noch keine Datenquellen ab und stellt keine Sensoren bereit. Die Implementierung folgt den [Home-Assistant-Entwicklerrichtlinien](https://developers.home-assistant.io/docs/creating_integration_manifest/) und den [HACS-Anforderungen](https://hacs.xyz/docs/publish/integration/).
+Die Integration in `custom_components/stromnetz_live/` unterstützt Einrichtung, Energy-Charts-DataUpdateCoordinator, Adapterdaten, erste Sensoren und redigierte Diagnose. Details zu Endpunkten und Datenqualität stehen in [ENERGY_CHARTS.md](docs/ENERGY_CHARTS.md). Die Implementierung folgt den [Home-Assistant-Entwicklerrichtlinien](https://developers.home-assistant.io/docs/creating_integration_manifest/) und den [HACS-Anforderungen](https://hacs.xyz/docs/publish/integration/).
 
 | Pfad | Zweck |
 |---|---|
-| `custom_components/stromnetz_live/` | Integrationsmanifest, Config Flow, Coordinator, Diagnose und Übersetzungen. |
+| `custom_components/stromnetz_live/` | Integrationsmanifest, Config Flow, Energy-Charts-Client und -Modelle, Coordinator, Diagnose und Übersetzungen. |
 | `docs/` | Ergänzende, dauerhaft gültige technische Dokumentation. |
 | `examples/` | Spätere, als Beispiele gekennzeichnete Konfigurationen ohne Zugangsdaten. |
 | `tests/` | Automatisierte Setup-/Diagnosetests und künftig isolierte Tests mit kontrollierten Daten. |
@@ -25,7 +25,7 @@ Keine Zugangsdaten, personenbezogenen Daten oder nicht freigegebenen Datensätze
 
 ## Teststrategie
 
-Die aktuellen Tests decken Einrichtung, einmalige Instanz, lokalen Coordinator und das Auslassen sensibler Konfigurationsdaten in Diagnosen ab. Spätere Tests ergänzen Quellenausfälle, Rate-Limits, Datenalter, Zeitumstellungen, negative Preise, Vorzeichen, Korrekturen, Einheiten und Empfehlungen. Netzwerkzugriffe werden durch kontrollierte Antworten ersetzt; Rechte und Datenschutz gelten auch für Fixtures. Sensorzustände und UI-nahe Verträge werden gegen unterstützte Home-Assistant-Versionen geprüft. End-to-End- und HACS-Prüfungen folgen, sobald die Release-Artefakte existieren.
+Die aktuellen Tests decken Einrichtung, Coordinator-Daten, Diagnose, API-Erfolg, Timeouts, HTTP-Fehler, Retry-After, ungültige Antworten, leere Werte, Zeitstempel, endliche Messwerte und Preis-Lizenz ab. Der Adapterclient wird ausschließlich mit kontrollierten Fixtures und Fake-HTTP-Antworten getestet; Tests fragen keine Live-Quelle ab. Rechte und Datenschutz gelten auch für Fixtures. Spätere Tests ergänzen Ausfälle und Datenqualitätsfälle weiterer Reihen. End-to-End- und HACS-Prüfungen folgen, sobald die Release-Artefakte existieren.
 
 Nach Einrichtung einer passenden Python-Umgebung: `python -m pip install -r requirements-dev.txt`, anschließend `ruff check .`; Typprüfung mit `mypy custom_components tests` (zusätzlich `scripts`, sobald dort Python-Code liegt) und Tests mit `pytest`. Der Workflow überspringt Typ- und Testläufe ausdrücklich, solange die jeweiligen Dateien fehlen. Ein erfolgreicher Basislauf belegt weder Datenquellenfunktion noch HACS-Kompatibilität.
 

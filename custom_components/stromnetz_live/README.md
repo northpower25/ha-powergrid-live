@@ -1,7 +1,7 @@
 # Stromnetz Live
 
-Die Integration kann in Home Assistant eingerichtet werden. Dieses Basisgerüst speichert einen einzelnen Config Entry und initialisiert den Update Coordinator lokal.
+Die Integration kann in Home Assistant mit einem einzelnen Config Entry eingerichtet werden.
 
-Es werden **keine externen Datenquellen abgefragt**. Es gibt keine Sensorplattformen oder Sensorwerte; der Coordinator führt weder periodische Aktualisierungen noch Netzwerkzugriffe aus. Frequenz-, Mix-, Last- und Preiswerte werden erst nach Prüfung und Freigabe der v0.1-Datenquellen ergänzt.
+Der Coordinator ruft Energy-Charts-v2 für Frequenz, öffentliche Erzeugung und Last sowie DE-LU-Day-Ahead-Preise ab. Die Sensorplattform stellt die MVP-Werte und Quellenstatus bereit; es werden keine Dashboards ausgeliefert. Die Lastreihe wird aufgrund der [Projektentscheidung](../../docs/DECISIONS.md) verwendet, ohne Forecast als Ist-Last auszugeben.
 
-Die geplanten Funktionen stehen in [MVP.md](../../MVP.md), die technische Architektur in [ARCHITECTURE.md](../../ARCHITECTURE.md) und den nächsten Schritt der Energy-Charts-Anbindung beschreibt der [Implementierungsplan](../../docs/IMPLEMENTATION_PLAN.md).
+Die geplanten Funktionen stehen in [MVP.md](../../MVP.md), technische Einzelheiten zu Endpunkten und Modellen in [ENERGY_CHARTS.md](../../docs/ENERGY_CHARTS.md).

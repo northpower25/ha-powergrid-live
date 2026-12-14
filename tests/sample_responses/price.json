@@ -1,0 +1,42 @@
+{
+  "schema_version": "2.0",
+  "endpoint": "price",
+  "country": "de",
+  "bidding_zone": "DE-LU",
+  "timezone": "Europe/Berlin",
+  "resolution": "PT15M",
+  "interval_minutes": 15,
+  "unit": "EUR / MWh",
+  "generated_at": "2026-12-13T21:40:00+01:00",
+  "available_from": "2026-12-13T00:00:00+01:00",
+  "available_until": "2026-12-14T23:45:00+01:00",
+  "series": [
+    {
+      "id": "day_ahead_price",
+      "name": "Day-ahead spot market price"
+    }
+  ],
+  "data": [
+    {
+      "timestamp": "2026-12-13T21:30:00+01:00",
+      "values": {
+        "day_ahead_price": 84.2
+      }
+    },
+    {
+      "timestamp": "2026-12-13T21:45:00+01:00",
+      "values": {
+        "day_ahead_price": 78.9
+      }
+    },
+    {
+      "timestamp": "2026-12-13T22:00:00+01:00",
+      "values": {
+        "day_ahead_price": -3.4
+      }
+    }
+  ],
+  "attributes": {},
+  "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0), attribution: Bundesnetzagentur | SMARD.de",
+  "deprecated": false
+}

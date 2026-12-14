@@ -1,0 +1,73 @@
+{
+  "schema_version": "2.0",
+  "endpoint": "public_power",
+  "country": "de",
+  "bidding_zone": null,
+  "timezone": "Europe/Berlin",
+  "resolution": "PT15M",
+  "interval_minutes": 15,
+  "unit": "MW",
+  "generated_at": "2026-12-13T21:40:00+01:00",
+  "available_from": "2026-12-12T00:00:00+01:00",
+  "available_until": "2026-12-13T21:30:00+01:00",
+  "series": [
+    {
+      "id": "wind_onshore",
+      "name": "Wind onshore"
+    },
+    {
+      "id": "wind_offshore",
+      "name": "Wind offshore"
+    },
+    {
+      "id": "solar",
+      "name": "Solar"
+    },
+    {
+      "id": "fossil_gas",
+      "name": "Fossil gas"
+    },
+    {
+      "id": "biomass",
+      "name": "Biomass"
+    },
+    {
+      "id": "load",
+      "name": "Load"
+    },
+    {
+      "id": "renewable_share_of_generation",
+      "name": "Renewable share of generation",
+      "unit": "%"
+    }
+  ],
+  "data": [
+    {
+      "timestamp": "2026-12-13T21:15:00+01:00",
+      "values": {
+        "wind_onshore": 8421.5,
+        "wind_offshore": 3911.2,
+        "solar": 0.0,
+        "fossil_gas": 5273.4,
+        "biomass": 4380.4,
+        "load": 42000.0,
+        "renewable_share_of_generation": 50.0
+      }
+    },
+    {
+      "timestamp": "2026-12-13T21:30:00+01:00",
+      "values": {
+        "wind_onshore": 8510.0,
+        "wind_offshore": 4022.1,
+        "solar": 0.0,
+        "fossil_gas": 5210.8,
+        "biomass": 4380.4,
+        "load": 43000.0,
+        "renewable_share_of_generation": 51.0
+      }
+    }
+  ],
+  "attributes": {},
+  "license": "CC BY 4.0, attribution: Energy-Charts.info",
+  "deprecated": false
+}

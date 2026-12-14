@@ -5,7 +5,7 @@
     },
     "step": {
       "user": {
-        "description": "Set up the integration. No credentials or external data sources are required at this stage.",
+        "description": "Set up the integration. It requests data from Energy-Charts without credentials.",
         "title": "Set up Stromnetz Live"
       }
     }
