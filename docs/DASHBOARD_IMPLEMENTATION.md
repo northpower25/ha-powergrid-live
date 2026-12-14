@@ -20,10 +20,11 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 
 | View | Inhalt |
 |---|---|
+| Energiezentrale | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, experimentelle Ampel und Index, Quellenstatus, Datenalter und Abrufzeiten |
 | Übersicht | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, Quellen-/Coordinator-Status, Last-/Erzeugungsverlauf 24 h |
-| Strommix | vier Anteile, 24-h-Zustandshistorie, sieben Tage als tägliche Mittel der Langzeitstatistik |
+| Strommix | vier bisherige Anteile sowie Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
 | Netzfrequenz | Wert, Sollwert 50 Hz, Abweichung, Orientierung und 30-min-/24-h-Verlauf; Messort Freiburg |
-| Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
+| Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
 | Systemstatus | Status, Datenalter soweit Zeitstempel vorhanden, alle zehn Diagnoseentitäten einschließlich Messzeitpunkt und Coordinator-Status |
 
 Die Frequenzzonen sind reine Anzeigeorientierung: normal bei einer absoluten
@@ -33,6 +34,13 @@ Wind und Solar sind Teil des EE-Anteils und dürfen nicht mit diesem addiert
 werden. Fossil ist als Untergrenze gekennzeichnet und umfasst nur eindeutig
 fossile Kategorien; siehe [Fossilklassifikation](FOSSIL_CLASSIFICATION.md).
 Nicht verfügbare Daten bleiben unbekannt.
+
+Ampel und Index sind experimentelle Eigenmodelle und **keine**
+Netzsicherheitsbewertung; Berechnungen und einstellbare Parameter stehen in
+[EXPERIMENTAL_INDICATORS.md](EXPERIMENTAL_INDICATORS.md). Die Vollbildfunktion
+verwendet die Browser-Fullscreen-API und ist nicht auf allen Browsern und
+Companion-Apps verfügbar. Werte aktualisieren sich über HA-Zustandsänderungen,
+die Datenalteranzeige minütlich; Anbieterabrufe bleiben beim Coordinator.
 
 Die Marktansicht zeigt die bereits von Energy-Charts abgefragte, validierte
 DE-LU-Day-Ahead-Reihe – keine Preisprognose und keinen Haushalts-Endpreis.
@@ -44,6 +52,15 @@ fehlgeschlagener letzter Abruf sind sichtbar. Der authentifizierte
 Coordinator-Speicher und nicht in Entity-Attributen oder einer eigenen
 Zeitreihendatenbank. Nach Neustart ist sie erst nach erfolgreichem Abruf wieder
 verfügbar.
+
+Der Preisplaner berechnet aus einem vollständigen lokalen Kalendertag
+an jedem Preisintervall beginnende, vollständig zusammenhängende Zeitfenster. Er zeigt die
+günstigste und teuerste Stunde sowie das günstigste Drei- und Sechs-Stunden-
+Fenster anhand des arithmetischen Intervallpreis-Mittels. Gleichstände werden
+zugunsten des frühesten Fensters entschieden; Sommerzeit-Tage werden nach
+tatsächlich verstrichener Zeit behandelt. Bei unvollständigem Tag oder nicht
+stundenkompatibler Intervalllänge wird kein Ergebnis behauptet. Die Anzeige
+enthält Anfang und Ende mit UTC-Offset; die Werte sind keine Haushaltskosten.
 
 ## Dateien und Ressourcen
 

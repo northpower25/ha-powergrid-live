@@ -17,15 +17,15 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .coordinator import StromnetzLiveConfigEntry
-from .sensor import SENSOR_NAMES
+from .sensor import EXPERIMENTAL_NAMES, MIX_NAMES, SENSOR_NAMES
 from .websocket import async_register_websocket
 
 LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=2"
-DASHBOARD_VERSION = 1
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=3"
+DASHBOARD_VERSION = 2
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
@@ -44,7 +44,7 @@ def _fingerprint(config: dict[str, Any]) -> str:
 def _entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
     registry = er.async_get(hass)
     result = {}
-    for key in (*SENSOR_NAMES, *DIAGNOSTICS):
+    for key in (*SENSOR_NAMES, *EXPERIMENTAL_NAMES, *MIX_NAMES, *DIAGNOSTICS):
         entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_{key}")
         if entity_id is None:
             raise HomeAssistantError(f"Dashboard entity is not registered: {key}")
@@ -90,6 +90,12 @@ def dashboard_config(ids: dict[str, str], entry_id: str) -> dict[str, Any]:
     return {
         "title": "Stromnetz Live",
         "views": [
+            {
+                "title": "Energiezentrale",
+                "path": "energy-center",
+                "icon": "mdi:lightning-bolt",
+                "cards": [card("energy_center")],
+            },
             {
                 "title": "Übersicht",
                 "path": "overview",

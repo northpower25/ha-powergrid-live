@@ -22,6 +22,7 @@ async def async_setup_entry(
     """Set up a config entry and perform its first source update."""
     coordinator = StromnetzLiveCoordinator(hass)
     entry.runtime_data = coordinator
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     try:
         await async_restore_dashboard(hass)
     except HomeAssistantError:
@@ -33,6 +34,13 @@ async def async_setup_entry(
     except HomeAssistantError:
         LOGGER.exception("Could not initialize the Stromnetz Live dashboard")
     return True
+
+
+async def _async_options_updated(
+    hass: HomeAssistant, entry: StromnetzLiveConfigEntry
+) -> None:
+    """Apply new calculation parameters to the entities."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(

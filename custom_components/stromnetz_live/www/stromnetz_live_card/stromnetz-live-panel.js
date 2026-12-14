@@ -1,4 +1,4 @@
-import "./stromnetz-live-card.js?v=2";
+import "./stromnetz-live-card.js?v=3";
 
 class StromnetzHistoryFallback extends HTMLElement {
   constructor() {
@@ -247,6 +247,18 @@ class StromnetzLivePanel extends HTMLElement {
     const heading = document.createElement("h1");
     heading.textContent = config.title || "Stromnetz Live";
     header.append(heading);
+    const fullscreen = document.createElement("button");
+    fullscreen.textContent = document.fullscreenElement ? "Vollbild verlassen" : "Vollbild";
+    fullscreen.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await this.requestFullscreen();
+        fullscreen.textContent = document.fullscreenElement ? "Vollbild verlassen" : "Vollbild";
+      } catch (error) {
+        fullscreen.textContent = `Vollbild nicht verfügbar: ${error.message}`;
+      }
+    });
+    header.append(fullscreen);
     const nav = document.createElement("nav");
     nav.setAttribute("aria-label", "Dashboard-Ansichten");
     config.views.forEach((view, index) => {

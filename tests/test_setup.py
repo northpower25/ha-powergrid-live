@@ -49,8 +49,13 @@ from custom_components.stromnetz_live.models import (
     PriceData,
 )
 from custom_components.stromnetz_live.sensor import (
+    EXPERIMENTAL_NAMES,
+    MIX_NAMES,
+    MIX_SERIES,
     REQUIRED,
     SENSOR_NAMES,
+    ExperimentalSensor,
+    MixSensor,
     StromnetzSensor,
 )
 from custom_components.stromnetz_live.websocket import websocket_prices
@@ -164,22 +169,27 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         assert len(unique_ids) == len(set(unique_ids))
         assert f"{entry.entry_id}_load" in unique_ids
         assert f"{entry.entry_id}_load_status" in unique_ids
-        assert len(registered_entities) == len(SENSOR_NAMES) + 9
+        assert len(registered_entities) == (
+            len(SENSOR_NAMES) + len(EXPERIMENTAL_NAMES) + len(MIX_NAMES) + 9
+        )
+        for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES):
+            assert hass.states.get(f"sensor.stromnetz_live_{key}") is not None
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.sidebar_title == "Stromnetz Live"
         assert panel.config["_panel_custom"]["module_url"] == MODULE_URL
-        assert len(panel.config["dashboard"]["views"]) == 5
+        assert len(panel.config["dashboard"]["views"]) == 6
         views = panel.config["dashboard"]["views"]
         assert [view["path"] for view in views] == [
+            "energy-center",
             "overview",
             "mix",
             "frequency",
             "market",
             "status",
         ]
-        assert views[1]["cards"][2]["type"] == "statistics-graph"
-        assert views[1]["cards"][2]["days_to_show"] == 7
-        assert len(views[4]["cards"][1]["entities"]) == 10
+        assert views[2]["cards"][2]["type"] == "statistics-graph"
+        assert views[2]["cards"][2]["days_to_show"] == 7
+        assert len(views[5]["cards"][1]["entities"]) == 10
         await async_setup_dashboard(hass, entry)
         assert hass.data["frontend_panels"][URL_PATH] is panel
         store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
@@ -189,7 +199,7 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         migrated = {**original, "title": "Version 2"}
         async_unload_dashboard(hass)
         with (
-            patch("custom_components.stromnetz_live.dashboard.DASHBOARD_VERSION", 2),
+            patch("custom_components.stromnetz_live.dashboard.DASHBOARD_VERSION", 3),
             patch(
                 "custom_components.stromnetz_live.dashboard.dashboard_config",
                 return_value=migrated,
@@ -199,11 +209,11 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.config["dashboard"] == migrated
         saved = await store.async_load()
-        assert saved is not None and saved["version"] == 2
+        assert saved is not None and saved["version"] == 3
         custom = {**migrated, "title": "Mein Dashboard"}
         await store.async_save({**saved, "config": custom})
         async_unload_dashboard(hass)
-        with patch("custom_components.stromnetz_live.dashboard.DASHBOARD_VERSION", 3):
+        with patch("custom_components.stromnetz_live.dashboard.DASHBOARD_VERSION", 4):
             await async_setup_dashboard(hass, entry)
         assert hass.data["frontend_panels"][URL_PATH].config["dashboard"] == custom
         price = data.price
@@ -384,6 +394,14 @@ async def test_recorder_compiles_measurements_including_negative_price(
     price = _make_data().price
     assert price is not None
     now = datetime.now(UTC)
+    generation = _make_data().generation
+    assert generation is not None
+    sample_time = now - timedelta(minutes=1)
+    mock.async_get_generation_data.return_value = replace(
+        generation,
+        series={key: (DataPoint(sample_time, 1),) for key in REQUIRED},
+        renewable_share_generation=(DataPoint(sample_time, 50),),
+    )
     current = DataPoint(now - timedelta(minutes=1), 78.9)
     mock.async_get_price_data.return_value = replace(
         price,
@@ -422,6 +440,9 @@ async def test_recorder_compiles_measurements_including_negative_price(
         result = await get_instance(hass).async_add_executor_job(compile_now)
         assert result["sensor.stromnetz_live_grid_frequency"]["meta"]["has_mean"]
         assert result["sensor.stromnetz_live_load"]["meta"]["has_mean"]
+        assert result["sensor.stromnetz_live_grid_stress_index"]["meta"]["has_mean"]
+        assert result["sensor.stromnetz_live_gas_generation"]["meta"]["has_mean"]
+        assert result["sensor.stromnetz_live_gas_share_generation"]["meta"]["has_mean"]
         assert (
             result["sensor.stromnetz_live_day_ahead_price_next_interval"]["stat"][
                 "mean"
@@ -430,6 +451,7 @@ async def test_recorder_compiles_measurements_including_negative_price(
         )
         assert "sensor.stromnetz_live_price_status" not in result
         assert "sensor.stromnetz_live_price_last_success" not in result
+        assert "sensor.stromnetz_live_powergrid_signal" not in result
         assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -546,17 +568,26 @@ async def test_sensor_platform_exposes_live_states_and_unloads(
             "day_ahead_price": (None, "EUR/MWh"),
             "day_ahead_price_next_interval": (None, "EUR/MWh"),
         }
+        for key in MIX_SERIES:
+            expected_metadata[f"{key}_generation"] = ("power", "MW")
+            expected_metadata[f"{key}_share_generation"] = (None, "%")
         for key, (device_class, unit) in expected_metadata.items():
             state = hass.states.get(f"sensor.stromnetz_live_{key}")
             assert state is not None
             assert state.attributes["state_class"] == "measurement"
             assert state.attributes.get("device_class") == device_class
             assert state.attributes["unit_of_measurement"] == unit
+        index = hass.states.get("sensor.stromnetz_live_grid_stress_index")
+        assert index is not None
+        assert index.attributes["state_class"] == "measurement"
+        assert "device_class" not in index.attributes
+        assert "unit_of_measurement" not in index.attributes
         for key in (
             "grid_frequency_updated",
             "price_status",
             "price_last_success",
             "coordinator_status",
+            "powergrid_signal",
         ):
             state = hass.states.get(f"sensor.stromnetz_live_{key}")
             assert state is not None
@@ -613,16 +644,11 @@ async def test_fossil_share_from_live_category_snapshot(hass: HomeAssistant) -> 
     coordinator = StromnetzLiveCoordinator(hass, client)
     data = _make_data()
     assert data.generation is not None
-    series = {
-        key: (DataPoint(timestamp, value),)
-        for key, value in live_values.items()
-    }
+    series = {key: (DataPoint(timestamp, value),) for key, value in live_values.items()}
     live_generation = replace(
         data.generation,
         series=series,
-        renewable_share_generation=(
-            DataPoint(timestamp, 39.9),
-        ),
+        renewable_share_generation=(DataPoint(timestamp, 39.9),),
     )
     coordinator.data = replace(data, generation=live_generation)
 
@@ -631,9 +657,7 @@ async def test_fossil_share_from_live_category_snapshot(hass: HomeAssistant) -> 
         "custom_components.stromnetz_live.sensor.dt_util.utcnow",
         return_value=now,
     ):
-        sensor = StromnetzSensor(
-            coordinator, "entry", "fossil_share_generation"
-        )
+        sensor = StromnetzSensor(coordinator, "entry", "fossil_share_generation")
         assert sensor.native_value == 57.41
         assert sensor.extra_state_attributes["classification"] == (
             "confirmed_fossil_lower_bound"
@@ -694,7 +718,8 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
             "confirmed_fossil_lower_bound"
         )
         assert fossil.extra_state_attributes["excluded_ambiguous_series"] == [
-            "others", "waste",
+            "others",
+            "waste",
         ]
         assert value("renewables_share_generation") == 51
         assert value("wind_share_generation") is not None
@@ -741,3 +766,84 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
         assert StromnetzSensor(coordinator, "entry", "load").native_value is None
         sensor = StromnetzSensor(coordinator, "entry", "day_ahead_price")
         assert sensor.native_value is None
+
+
+async def test_experimental_sensors_reject_missing_and_stale_inputs(
+    hass: HomeAssistant,
+) -> None:
+    """Derived sensors reuse source freshness checks and expose their model."""
+    client, _ = _mock_api_client()
+    coordinator = StromnetzLiveCoordinator(hass, client)
+    data = _make_data()
+    assert data.generation and data.frequency and data.price
+    timestamp = datetime.fromisoformat("2026-12-13T21:30:00+01:00")
+    series = {key: (DataPoint(timestamp, 1.0),) for key in REQUIRED}
+    generation = replace(
+        data.generation,
+        series=series,
+        renewable_share_generation=(DataPoint(timestamp, 51),),
+    )
+    day_start = datetime.fromisoformat("2026-12-13T00:00:00+01:00")
+    points = tuple(DataPoint(day_start + timedelta(hours=i), 100.0) for i in range(24))
+    price = replace(
+        data.price,
+        interval_minutes=60,
+        current=points[21],
+        next_interval=points[22],
+        points=points,
+    )
+    coordinator.data = replace(
+        data,
+        generation=generation,
+        load=generation.load,
+        price=price,
+        frequency=replace(
+            data.frequency, points=(DataPoint(NOW - timedelta(minutes=2), 50.01),)
+        ),
+    )
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        traffic = ExperimentalSensor(coordinator, "entry", "powergrid_signal", {})
+        index = ExperimentalSensor(coordinator, "entry", "grid_stress_index", {})
+        gas = MixSensor(coordinator, "entry", "gas", False)
+        water = MixSensor(coordinator, "entry", "hydro", True)
+        assert traffic.native_value == "YELLOW"
+        assert isinstance(index.native_value, float)
+        assert gas.native_value == 1
+        assert water.native_value == round(200 / len(series), 2)
+        assert traffic.extra_state_attributes["calculation_model"] == "experimental"
+        assert index.extra_state_attributes["version"] == 1
+        coordinator.data = replace(
+            coordinator.data, price=replace(price, points=points[:-1])
+        )
+        assert traffic.native_value is None
+        assert index.native_value is not None
+        coordinator.data = replace(coordinator.data, frequency=None)
+        assert index.native_value is None
+        series.pop("fossil_gas")
+        assert gas.native_value is None
+        assert MixSensor(coordinator, "entry", "biomass", False).native_value == 1
+        assert water.native_value is None
+
+
+async def test_indicator_options_validate_in_ha(hass: HomeAssistant) -> None:
+    """The options flow rejects conflicting values and stores accepted settings."""
+    from custom_components.stromnetz_live.experimental import DEFAULTS
+
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    values = {**DEFAULTS, "signal_yellow_share": 75, "signal_green_share": 60}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["errors"] is not None
+    assert result["errors"]["base"] == "invalid_indicator_settings"
+    values["signal_yellow_share"] = 20
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["signal_yellow_share"] == 20

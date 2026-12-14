@@ -7,6 +7,34 @@
       "user": {
         "description": "Richte die Integration ein. Sie ruft ohne Zugangsdaten Daten von Energy-Charts ab.",
         "title": "Stromnetz Live einrichten"
+      },
+      "options": {
+        "error": {
+          "invalid_indicator_settings": "Die Grenzen oder Gewichte sind widersprüchlich. Bitte die Werte prüfen."
+        },
+        "step": {
+          "init": {
+            "title": "Experimentelle Indikatoren",
+            "description": "Eigene Orientierungswerte, keine Netzsicherheitsbewertung. Änderungen laden die Integration neu.",
+            "data": {
+              "signal_green_share": "Ampel: EE-Anteil Grün ab (%)",
+              "signal_yellow_share": "Ampel: EE-Anteil Gelb ab (%)",
+              "signal_median_factor": "Ampel: Faktor für Tagesmedian",
+              "load_low_mw": "Index: Last für 0 Punkte (MW)",
+              "load_high_mw": "Index: Last für 100 Punkte (MW)",
+              "frequency_high_hz": "Index: absolute Frequenzabweichung für 100 Punkte (Hz)",
+              "price_low": "Index: Preis für 0 Punkte (EUR/MWh)",
+              "price_high": "Index: Preis für 100 Punkte (EUR/MWh)",
+              "weight_load": "Index: Gewicht Last",
+              "weight_frequency": "Index: Gewicht Frequenz",
+              "weight_renewables": "Index: Gewicht EE-Anteil",
+              "weight_price": "Index: Gewicht Preis",
+              "stress_observation": "Index: Beobachtung ab",
+              "stress_high": "Index: Belastet ab",
+              "stress_critical": "Index: Kritisch ab"
+            }
+          }
+        }
       }
     }
   }

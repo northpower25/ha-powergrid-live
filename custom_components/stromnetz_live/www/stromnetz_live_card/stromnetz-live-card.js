@@ -10,6 +10,22 @@ const LABELS = {
   fossil_share_generation: ["Fossil (Untergrenze)", "mdi:factory"],
   day_ahead_price: ["Börsenpreis jetzt", "mdi:currency-eur"],
   day_ahead_price_next_interval: ["Nächstes Preisintervall", "mdi:clock-outline"],
+  powergrid_signal: ["Stromampel (experimentell)", "mdi:traffic-light"],
+  grid_stress_index: ["Experimental Grid Stress Index", "mdi:gauge"],
+  gas_generation: ["Gas", "mdi:fire"],
+  gas_share_generation: ["Gas Anteil", "mdi:fire"],
+  lignite_generation: ["Braunkohle", "mdi:factory"],
+  lignite_share_generation: ["Braunkohle Anteil", "mdi:factory"],
+  hard_coal_generation: ["Steinkohle", "mdi:factory"],
+  hard_coal_share_generation: ["Steinkohle Anteil", "mdi:factory"],
+  biomass_generation: ["Biomasse", "mdi:leaf"],
+  biomass_share_generation: ["Biomasse Anteil", "mdi:leaf"],
+  hydro_generation: ["Wasser", "mdi:water"],
+  hydro_share_generation: ["Wasser Anteil", "mdi:water"],
+  pumped_storage_generation: ["Pumpspeicher", "mdi:water"],
+  pumped_storage_share_generation: ["Pumpspeicher Anteil", "mdi:water"],
+  other_generation: ["Sonstige", "mdi:flash"],
+  other_share_generation: ["Sonstige Anteil", "mdi:flash"],
 };
 
 class StromnetzLiveCard extends HTMLElement {
@@ -51,7 +67,7 @@ class StromnetzLiveCard extends HTMLElement {
 
   connectedCallback() {
     this.timer = window.setInterval(() => {
-      if (this.config && this._hass && this.config.mode === "status") this.render();
+      if (this.config && this._hass && ["status", "energy_center"].includes(this.config.mode)) this.render();
     }, 60000);
   }
 
@@ -182,6 +198,15 @@ class StromnetzLiveCard extends HTMLElement {
       });
       parent.append(this.node("p", "", `${fmt.format(new Date(first))}–${fmt.format(new Date(last))} · min ${Math.min(...values)} / max ${Math.max(...values)} ${data.unit} · Rot: negative Preise`));
     }
+    parent.append(this.node("h3", "", "Preisplaner · heute"));
+    if (!data.planner) {
+      parent.append(this.node("p", "", "Nicht verfügbar: vollständige Tagesintervalle erforderlich."));
+      return;
+    }
+    for (const [key, label] of [["cheapest_1h", "Günstigste Stunde"], ["expensive_1h", "Teuerste Stunde"], ["cheapest_3h", "Günstigste 3 Stunden"], ["cheapest_6h", "Günstigste 6 Stunden"]]) {
+      const window = data.planner[key];
+      parent.append(this.node("div", "detail", `${label}: ${window.start} – ${window.end} · ${window.average} ${data.unit}`));
+    }
   }
 
   tile(key) {
@@ -235,6 +260,11 @@ class StromnetzLiveCard extends HTMLElement {
       .label { font-size:.82rem; color:var(--secondary-text-color); }
       .value { font-size:1.08rem; font-weight:700; overflow-wrap:anywhere; }
       .negative { color:var(--error-color,#c43b3b); }
+      .traffic { display:flex; align-items:center; gap:8px; margin:16px 0 8px; }
+      .light { width:20px; height:20px; border-radius:50%; background:var(--divider-color);
+        border:2px solid var(--secondary-text-color); }
+      .light.active.GREEN { background:#18864b; } .light.active.YELLOW { background:#d89a00; }
+      .light.active.RED { background:#c43b3b; }
       .statuses { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
       .badge { border-radius:999px; padding:5px 10px; font-size:.78rem;
         border:1px solid var(--divider-color); }
@@ -253,7 +283,7 @@ class StromnetzLiveCard extends HTMLElement {
     const card = this.node("ha-card");
     root.append(card);
     const mode = this.config.mode;
-    const titles = { overview: "Energieübersicht", mix: "Strommix", frequency: "Netzfrequenz",
+    const titles = { energy_center: "Energiezentrale", overview: "Energieübersicht", mix: "Strommix", frequency: "Netzfrequenz",
       market: "Strommarkt", status: "Systemstatus" };
     card.append(this.node("h2", "", titles[mode] || "Stromnetz Live"));
 
@@ -286,18 +316,45 @@ class StromnetzLiveCard extends HTMLElement {
       }
       return;
     }
-    const keys = mode === "overview"
+    const keys = mode === "overview" || mode === "energy_center"
       ? ["grid_frequency", "grid_frequency_deviation", "load", "generation_total",
-          "renewables_share_generation", "day_ahead_price", "day_ahead_price_next_interval"]
+          "renewables_share_generation", "day_ahead_price", "day_ahead_price_next_interval",
+          ...(mode === "energy_center" ? ["powergrid_signal", "grid_stress_index"] : [])]
       : mode === "mix"
-        ? ["renewables_share_generation", "wind_share_generation", "solar_share_generation", "fossil_share_generation"]
+        ? ["renewables_share_generation", "wind_share_generation", "solar_share_generation", "fossil_share_generation",
+           ...["gas", "lignite", "hard_coal", "biomass", "hydro", "pumped_storage", "other"].flatMap((key) => [`${key}_generation`, `${key}_share_generation`])]
         : ["day_ahead_price", "day_ahead_price_next_interval"];
     if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
     if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten."));
     const grid = this.node("div", "grid");
     for (const key of keys) grid.append(this.tile(key));
     card.append(grid);
-    if (mode === "overview") this.statuses(card);
+    if (mode === "overview" || mode === "energy_center") this.statuses(card);
+    if (mode === "energy_center") {
+      const state = this.state("powergrid_signal")?.state;
+      const signal = ["GREEN", "YELLOW", "RED"].includes(state) ? state : null;
+      const traffic = this.node("div", "traffic");
+      traffic.setAttribute("aria-label", `Stromampel: ${signal || "nicht verfügbar"}`);
+      for (const color of ["GREEN", "YELLOW", "RED"]) {
+        traffic.append(this.node("span", `light ${color}${signal === color ? " active" : ""}`));
+      }
+      traffic.append(this.node("strong", "", signal || "Nicht verfügbar"));
+      card.append(traffic);
+      const explanation = signal === "GREEN" ? "EE-Anteil und Preis erfüllen die eingestellten grünen Grenzen."
+        : signal === "YELLOW" ? "Mittlerer EE-Anteil oder Preis über der grünen Schwelle."
+        : signal === "RED" ? "Niedriger EE-Anteil." : "Nicht genügend vollständige aktuelle Daten.";
+      card.append(this.node("p", "", `${explanation} Experimentelle Orientierungswerte; keine Netzsicherheitsbewertung.`));
+      const stressStatus = this.state("grid_stress_index")?.attributes.status;
+      const stressLabel = {normal: "Normal", observation: "Beobachtung", stressed: "Belastet", critical: "Kritisch"}[stressStatus] || "nicht verfügbar";
+      card.append(this.node("p", "", `Indexstatus: ${stressLabel}. Aktualisierung automatisch; Datenalter und Abrufzeiten unter Systemstatus.`));
+      for (const key of ["grid_frequency", "generation_total", "load", "day_ahead_price"]) {
+        const state = this.state(key);
+        const time = Date.parse(state?.attributes.data_timestamp || "");
+        const age = Number.isFinite(time) && time <= Date.now() ? `${Math.floor((Date.now() - time) / 60000)} min` : "unbekannt";
+        const retrieved = state?.attributes.retrieved_at || "unbekannt";
+        card.append(this.node("div", "detail", `${LABELS[key][0]}: Datenalter ${age} · Abruf ${retrieved}`));
+      }
+    }
     if (mode === "market") this.priceCharts(card);
   }
 }
