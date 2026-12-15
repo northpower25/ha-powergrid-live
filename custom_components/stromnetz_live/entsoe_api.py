@@ -121,9 +121,7 @@ class EntsoeClient:
         for key, area_series in grouped.items():
             if key in errors:
                 continue
-            common = {
-                point.timestamp for point in area_series[0].points
-            }
+            common = {point.timestamp for point in area_series[0].points}
             for curve in area_series[1:]:
                 common.intersection_update(point.timestamp for point in curve.points)
             if not common:

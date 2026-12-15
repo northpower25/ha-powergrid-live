@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TypeAlias
+from typing import TYPE_CHECKING, TypeAlias
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+if TYPE_CHECKING:
+    from .weather_api import LocalWeatherData
 
 JSONValue: TypeAlias = (
     str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
@@ -83,6 +87,117 @@ class PhysicalFlowsData:
     source: SourceInfo
     errors: Mapping[str, str]
 
+    @classmethod
+    def from_energy_charts_response(
+        cls, response: object, *, retrieved_at: datetime
+    ) -> PhysicalFlowsData:
+        """Normalize signed Energy-Charts GW values into physical MW directions."""
+        endpoint = "cbpf"
+        envelope = _parse_envelope(response, endpoint)
+        if envelope["endpoint"] != endpoint:
+            raise EnergyChartsResponseError(
+                endpoint,
+                "endpoint",
+                f"expected {endpoint!r}, received {envelope['endpoint']!r}",
+            )
+        if _optional_string(envelope, "country", endpoint) != "de":
+            raise EnergyChartsResponseError(endpoint, "country", "expected de")
+        series_ids, records = _parse_series_data(envelope, endpoint)
+        borders = {
+            "at": ("at", "austria"),
+            "be": ("be", "belgium"),
+            "ch": ("ch", "switzerland"),
+            "cz": ("cz", "czechia", "czechrepublic"),
+            "dk": ("dk", "denmark"),
+            "fr": ("fr", "france"),
+            "lu": ("lu", "luxembourg"),
+            "nl": ("nl", "netherlands"),
+            "pl": ("pl", "poland"),
+        }
+        raw_descriptors = envelope["series"]
+        if not isinstance(raw_descriptors, list):
+            raise EnergyChartsResponseError(endpoint, "series", "expected a list")
+        units = _optional_string(envelope, "unit", endpoint)
+        if units != "GW":
+            raise EnergyChartsResponseError(endpoint, "unit", "expected GW")
+        resolution = _parse_iso_duration(
+            _optional_string(envelope, "resolution", endpoint), endpoint
+        )
+        normalized: dict[str, tuple[DataPoint, ...]] = {}
+        errors: dict[str, str] = {}
+        seen_borders: set[str] = set()
+        for descriptor in raw_descriptors:
+            if not isinstance(descriptor, Mapping):
+                continue
+            series_id = descriptor.get("id")
+            if not isinstance(series_id, str):
+                continue
+            if series_id.casefold() == "sum":
+                continue
+            unit = descriptor.get("unit", units)
+            if unit != "GW":
+                raise EnergyChartsResponseError(
+                    endpoint,
+                    f"series.{series_id}.unit",
+                    f"expected GW, received {unit!r}",
+                )
+            names = (series_id, descriptor.get("name", ""))
+            tokens = {
+                token.casefold()
+                for name in names
+                if isinstance(name, str)
+                for token in re.findall(r"[a-z]+", name)
+            }
+            matches = [
+                border
+                for border, aliases in borders.items()
+                if any(alias in tokens for alias in aliases)
+            ]
+            if len(matches) != 1:
+                errors[series_id] = "unknown or ambiguous border identifier"
+                continue
+            border = matches[0]
+            if border in seen_borders:
+                errors[border] = "duplicate border series"
+                continue
+            seen_borders.add(border)
+            signed_points = _points_for_series(records, series_id, endpoint)
+            normalized[f"import_{border}"] = tuple(
+                DataPoint(point.timestamp, max(point.value, 0) * 1000)
+                for point in signed_points
+            )
+            normalized[f"export_{border}"] = tuple(
+                DataPoint(point.timestamp, max(-point.value, 0) * 1000)
+                for point in signed_points
+            )
+        for border in borders:
+            if border not in seen_borders:
+                errors.setdefault(border, "border series is missing")
+        timezone = _required_timezone(envelope, endpoint)
+        if timezone != "Europe/Berlin":
+            raise EnergyChartsResponseError(
+                endpoint, "timezone", "expected Europe/Berlin for Germany"
+            )
+        license_value = _optional_string(envelope, "license", endpoint)
+        attribution = _optional_string(envelope, "attribution", endpoint)
+        return cls(
+            series={
+                key: PhysicalFlowSeries(
+                    points=points,
+                    resolution=resolution,
+                )
+                for key, points in normalized.items()
+            },
+            source=SourceInfo(
+                provider=attribution or ENERGY_CHARTS_ATTRIBUTION,
+                endpoint="/v2/cbpf",
+                retrieved_at=_require_aware(retrieved_at, endpoint, "retrieved_at"),
+                attribution=attribution or ENERGY_CHARTS_ATTRIBUTION,
+                license=license_value,
+            ),
+            errors=errors,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class EnergyChartsData:
@@ -94,6 +209,9 @@ class EnergyChartsData:
     price: PriceData | None
     source_status: Mapping[str, SourceStatus]
     flows: PhysicalFlowsData | None = None
+    forecasts: Mapping[str, ForecastSeriesData] | None = None
+    forecast_errors: Mapping[str, str] | None = None
+    local_weather: LocalWeatherData | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +289,8 @@ class GenerationData:
     renewable_share_error: str | None
     renewable_share_load: tuple[DataPoint, ...] = ()
     renewable_share_load_error: str | None = None
+    residual_load: tuple[DataPoint, ...] = ()
+    residual_load_error: str | None = None
 
     @classmethod
     def from_response(
@@ -187,8 +307,11 @@ class GenerationData:
             )
         series_ids, records = _parse_series_data(envelope, endpoint)
         non_generation = {
-            "load", "residual_load", "cross_border_electricity_trading",
-            "hydro_pumped_storage_consumption", "renewable_share_of_load",
+            "load",
+            "residual_load",
+            "cross_border_electricity_trading",
+            "hydro_pumped_storage_consumption",
+            "renewable_share_of_load",
             "renewable_share_of_generation",
         }
         generation_ids = tuple(s for s in series_ids if s not in non_generation)
@@ -228,12 +351,31 @@ class GenerationData:
             if not points:
                 raise EnergyChartsResponseError(endpoint, "series.load", "no values")
             load = LoadData(
-                country=country, unit=unit, timezone=timezone,
-                resolution=resolution, generated_at=generated_at,
-                points=points, source=source,
+                country=country,
+                unit=unit,
+                timezone=timezone,
+                resolution=resolution,
+                generated_at=generated_at,
+                points=points,
+                source=source,
             )
         except EnergyChartsResponseError as err:
             load_error = str(err)
+        residual_load: tuple[DataPoint, ...] = ()
+        residual_load_error: str | None = None
+        try:
+            if "residual_load" not in series_ids:
+                raise EnergyChartsResponseError(
+                    endpoint, "series.residual_load", "missing"
+                )
+            _validate_series_units(envelope, ("residual_load",), endpoint, "MW")
+            residual_load = _points_for_series(records, "residual_load", endpoint)
+            if not residual_load:
+                raise EnergyChartsResponseError(
+                    endpoint, "series.residual_load", "no values"
+                )
+        except EnergyChartsResponseError as err:
+            residual_load_error = str(err)
         share: tuple[DataPoint, ...] = ()
         share_error: str | None = None
         share_id = "renewable_share_of_generation"
@@ -283,6 +425,8 @@ class GenerationData:
             renewable_share_error=share_error,
             renewable_share_load=load_share,
             renewable_share_load_error=load_share_error,
+            residual_load=residual_load,
+            residual_load_error=residual_load_error,
         )
 
 
@@ -297,6 +441,116 @@ class LoadData:
     generated_at: datetime
     points: tuple[DataPoint, ...]
     source: SourceInfo
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastSeriesData:
+    """Validated provider forecast series and its declared temporal metadata."""
+
+    field: str
+    country: str
+    points: tuple[DataPoint, ...]
+    resolution: timedelta
+    forecast_created_at: datetime
+    forecast_horizon: str
+    valid_until: datetime
+    substituted: bool | None
+    source: SourceInfo
+
+    @classmethod
+    def from_response(
+        cls,
+        response: object,
+        *,
+        field: str,
+        country: str,
+        retrieved_at: datetime,
+    ) -> ForecastSeriesData:
+        """Parse one explicitly requested forecast without promoting measurements."""
+        endpoint = (
+            "ren_share_forecast"
+            if field == "renewables_share"
+            else "public_power_forecast"
+        )
+        envelope = _parse_envelope(response, endpoint)
+        if envelope["endpoint"] != endpoint:
+            raise EnergyChartsResponseError(
+                endpoint,
+                "endpoint",
+                f"expected {endpoint!r}, received {envelope['endpoint']!r}",
+            )
+        if _optional_string(envelope, "country", endpoint) != country.lower():
+            raise EnergyChartsResponseError(endpoint, "country", "mismatch")
+        series_ids, records = _parse_series_data(envelope, endpoint)
+        if len(series_ids) != 1:
+            raise EnergyChartsResponseError(
+                endpoint, "series", "expected exactly one requested series"
+            )
+        series_id = series_ids[0]
+        expected_units = "%" if field == "renewables_share" else "MW"
+        _validate_series_units(envelope, series_ids, endpoint, expected_units)
+        points = _points_for_series(records, series_id, endpoint)
+        if not points or any(point.value < 0 for point in points):
+            raise EnergyChartsResponseError(
+                endpoint, f"series.{series_id}", "expected non-negative forecast values"
+            )
+        if field == "renewables_share" and any(point.value > 100 for point in points):
+            raise EnergyChartsResponseError(
+                endpoint, f"series.{series_id}", "percentage outside 0-100"
+            )
+        resolution_value = _optional_string(envelope, "resolution", endpoint)
+        resolution = _parse_iso_duration(resolution_value, endpoint)
+        valid_until = _optional_datetime(envelope, "available_until", endpoint)
+        if valid_until is None:
+            raise EnergyChartsResponseError(
+                endpoint, "available_until", "required for forecast validity"
+            )
+        horizon = _optional_string(envelope, "forecast_type", endpoint)
+        if horizon is None:
+            raise EnergyChartsResponseError(
+                endpoint, "forecast_type", "required forecast horizon is missing"
+            )
+        raw_descriptors = envelope["series"]
+        if (
+            not isinstance(raw_descriptors, list)
+            or not raw_descriptors
+            or not isinstance(raw_descriptors[0], Mapping)
+        ):
+            raise EnergyChartsResponseError(
+                endpoint, "series", "expected a series descriptor"
+            )
+        descriptor = raw_descriptors[0]
+        substitution = envelope.get("substitute", descriptor.get("substitute"))
+        if not isinstance(substitution, bool):
+            substitution = None
+        generated_at = _required_datetime(envelope, "generated_at", endpoint)
+        license_value = _optional_string(envelope, "license", endpoint)
+        return cls(
+            field=field,
+            country=country.upper(),
+            points=points,
+            resolution=resolution,
+            forecast_created_at=generated_at,
+            forecast_horizon=horizon,
+            valid_until=valid_until,
+            substituted=substitution,
+            source=SourceInfo(
+                provider=ENERGY_CHARTS_ATTRIBUTION,
+                endpoint=f"/v2/{endpoint}",
+                retrieved_at=_require_aware(retrieved_at, endpoint, "retrieved_at"),
+                attribution=ENERGY_CHARTS_ATTRIBUTION,
+                license=license_value,
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastData:
+    """Independently validated forecast series and per-series failures."""
+
+    country: str
+    series: Mapping[str, ForecastSeriesData]
+    errors: Mapping[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -546,9 +800,7 @@ def _points_for_series(
     return tuple(points)
 
 
-def _required_datetime(
-    mapping: JSONMapping, field: str, endpoint: str
-) -> datetime:
+def _required_datetime(mapping: JSONMapping, field: str, endpoint: str) -> datetime:
     """Read a required ISO-8601 timestamp."""
     return _parse_datetime(mapping.get(field), endpoint, field)
 
@@ -578,6 +830,34 @@ def _parse_datetime(value: object, endpoint: str, field: str) -> datetime:
     return _require_aware(parsed, endpoint, field)
 
 
+def _parse_iso_duration(value: str | None, endpoint: str) -> timedelta:
+    """Parse fixed ISO-8601 durations without guessing calendar durations."""
+    if value is None:
+        raise EnergyChartsResponseError(
+            endpoint, "resolution", "required fixed resolution is missing"
+        )
+    match = re.fullmatch(
+        r"P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?"
+        r"(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?)?",
+        value,
+    )
+    if match is None:
+        raise EnergyChartsResponseError(
+            endpoint, "resolution", "expected a fixed ISO-8601 duration"
+        )
+    duration = timedelta(
+        days=int(match.group("days") or 0),
+        hours=int(match.group("hours") or 0),
+        minutes=int(match.group("minutes") or 0),
+        seconds=int(match.group("seconds") or 0),
+    )
+    if duration <= timedelta(0):
+        raise EnergyChartsResponseError(
+            endpoint, "resolution", "duration must be positive"
+        )
+    return duration
+
+
 def _require_aware(value: datetime, endpoint: str, field: str) -> datetime:
     """Require a timezone-aware datetime."""
     if value.tzinfo is None or value.utcoffset() is None:
@@ -601,9 +881,7 @@ def _required_timezone(mapping: JSONMapping, endpoint: str) -> str:
     return timezone
 
 
-def _optional_string(
-    mapping: JSONMapping, field: str, endpoint: str
-) -> str | None:
+def _optional_string(mapping: JSONMapping, field: str, endpoint: str) -> str | None:
     """Read an optional string without accepting invalid non-string values."""
     value = mapping.get(field)
     if value is None:

@@ -57,9 +57,7 @@ class FakeResponse:
     async def __aenter__(self) -> FakeResponse:
         return self
 
-    async def __aexit__(
-        self, exc_type: object, exc: object, traceback: object
-    ) -> None:
+    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
         return None
 
     async def json(self, *, content_type: str | None = None) -> object:

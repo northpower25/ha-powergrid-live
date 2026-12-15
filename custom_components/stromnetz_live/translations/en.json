@@ -8,11 +8,27 @@
     },
     "step": {
       "user": {
-        "description": "Energy-Charts does not require credentials. ENTSO-E flows are optional and require a personal API token. The token is not validated during setup.",
+        "description": "Energy-Charts forecasts are queried for the selected country; responses have not been live-verified. Bright Sky receives the Home Assistant location only after local weather is explicitly enabled. DWD direct, global energy weather, AGSI+ and SMARD are not activated.",
         "title": "Set up Stromnetz Live",
         "data": {
+          "country": "Country for new forecast and energy-weather features",
+          "flow_source": "Physical flow data source",
+          "weather_source": "Local weather provider",
           "entsoe_enabled": "Enable ENTSO-E physical electricity flows",
-          "entsoe_token": "Personal ENTSO-E API token"
+          "entsoe_token": "Personal ENTSO-E API token (required for ENTSO-E)",
+          "global_weather_enabled": "Prepare global energy weather",
+          "local_weather_enabled": "Enable local weather context (explicit opt-in)",
+          "agsi_token": "AGSI+ API key (inactive)",
+          "agsi_remove_token": "Remove stored AGSI+ key"
+        },
+        "data_description": {
+          "country": "Applies only to new forecast and global energy-weather features. Existing Germany entities are unchanged.",
+          "flow_source": "Energy-Charts CBPF has not been live-verified. ENTSO-E requires a personal token. No automatic source switching.",
+          "weather_source": "Bright Sky is used only for opted-in local weather. DWD direct and global weather are not implemented yet.",
+          "entsoe_token": "Create a token in the ENTSO-E Transparency Platform: https://transparency.entsoe.eu/ . Home Assistant stores it in integration options.",
+          "global_weather_enabled": "No global DWD warning adapter is active; the entity remains unknown.",
+          "local_weather_enabled": "When enabled with Bright Sky, configured Home Assistant latitude/longitude are sent to https://brightsky.dev/ . No token is required.",
+          "agsi_token": "Preparation only; no AGSI+ requests are made. API information: https://agsi.gie.eu/ ."
         }
       }
     }
@@ -25,10 +41,17 @@
     "step": {
       "init": {
         "title": "Data sources and experimental indicators",
-        "description": "ENTSO-E flows are optional. Leave the token blank to keep an existing token; disabling flows deletes it. The token is not validated here. The indicators are not a grid security assessment. Changes reload the integration.",
+        "description": "Country applies only to new forecast and energy-weather features; existing Germany entities remain unchanged. Forecast data has not been live-verified. Bright Sky sends the location only when local weather is enabled. Global energy weather and DWD direct are not active. Leave the ENTSO-E token blank to retain it; changes reload the integration.",
         "data": {
+          "country": "Country for new forecast and energy-weather features",
+          "flow_source": "Physical flow data source",
+          "weather_source": "Local weather provider",
           "entsoe_enabled": "Enable ENTSO-E physical electricity flows",
           "entsoe_token": "Personal ENTSO-E API token",
+          "global_weather_enabled": "Prepare global energy weather",
+          "local_weather_enabled": "Prepare local weather context",
+          "agsi_token": "AGSI+ API key (inactive)",
+          "agsi_remove_token": "Remove stored AGSI+ key",
           "signal_green_share": "Signal: green renewable share (%)",
           "signal_yellow_share": "Signal: yellow renewable share (%)",
           "signal_median_factor": "Signal: daily median factor",
@@ -44,6 +67,13 @@
           "stress_observation": "Index: observation threshold",
           "stress_high": "Index: stressed threshold",
           "stress_critical": "Index: critical threshold"
+        },
+        "data_description": {
+          "flow_source": "Energy-Charts CBPF has not been live-verified. ENTSO-E requires a personal token. No automatic source switching.",
+          "weather_source": "Bright Sky is used only for opted-in local weather. DWD direct and global weather are not implemented yet.",
+          "entsoe_token": "Create a token in the ENTSO-E Transparency Platform: https://transparency.entsoe.eu/ . Home Assistant stores it in integration options.",
+          "global_weather_enabled": "No global DWD warning adapter is active; the entity remains unknown.",
+          "local_weather_enabled": "When enabled with Bright Sky, configured Home Assistant latitude/longitude are sent to https://brightsky.dev/ . No token is required."
         }
       }
     }

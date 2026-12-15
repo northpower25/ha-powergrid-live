@@ -13,6 +13,32 @@ Deaktivierung sind dort ebenfalls möglich. Die A11-Live- und Rechteprüfung
 steht noch aus; Details und Speicherhinweise siehe
 [ENTSO-E-Stromflüsse](docs/ENTSOE_PHYSICAL_FLOWS.md).
 
+**Neu in Arbeit:** Energy-Charts-Forecasts, physikalische Energy-Charts-
+Grenzflüsse und Grid Stress v2 sind technisch angeschlossen, aber nicht live
+verifiziert. Forecast-Abfragen können den ersten Abruf wegen des
+API-Ratelimits deutlich verlängern. Stromflüsse benötigen eine vollständige
+Grenzland-Abdeckung; ohne vollständige, zeitlich passende Daten bleiben
+Fluss-Summen, Importabhängigkeit und Grid Stress unbekannt. Das bestehende
+Stress-Entity behält seine ID; seine Berechnungssemantik ist jetzt v2.
+
+Lokales Wetter kann ausdrücklich aktiviert werden. Bei Wahl von Bright Sky
+werden die Home-Assistant-Koordinaten an den Dienst übertragen; nur direkt
+gelieferte Werte erscheinen. Veraltete Werte werden nicht weiter als aktuell
+ausgegeben. Bright-Sky-Livevertrag, Lizenz und Warnstufen-Mapping sind noch
+nicht verifiziert. DWD direkt sowie globales Energy Weather sind noch nicht
+angebunden und bleiben als unbekannt gekennzeichnet. Gasspeicher- und
+SMARD-Quellen bleiben deaktiviert. Ein
+[AGSI+-Schlüssel](https://agsi.gie.eu/) kann vorgemerkt werden, aktiviert
+jedoch keinen Abruf; Home Assistant speichert ihn in den
+Integrationsoptionen, nicht verschlüsselt.
+
+Die optionalen Länder DE, AT und CH betreffen nur neue Forecast- und
+Energy-Weather-Funktionen; bestehende Deutschland-Entitäten bleiben
+unverändert. Quellenberichte und Blocker stehen in
+[Feature-Gap-Analyse](feature_gap_analyse.md) und
+[Implementierungs-Backlog](IMPLEMENTATION_BACKLOG.md) sowie
+[Migrationshinweise](docs/MIGRATION_NOTES.md).
+
 Der Sensor `sensor.stromnetz_live_renewables_share_load` zeigt die von
 Energy-Charts veröffentlichte Kennzahl „Renewable share of load“ in Prozent.
 Sie bezieht sich auf die Anbieterdefinition der deutschen Last, nicht auf den

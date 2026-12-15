@@ -1,5 +1,93 @@
 # Projektentscheidungen
 
+## 2026-12-15: Fixturebasierte Implementierung Phase A–F
+
+Die folgende Implementierung setzt die vorangegangene fachliche Freigabe um,
+ohne eine Live- oder Rechtsprüfung vorzutäuschen:
+
+- Grid Stress v2 ersetzt die Berechnungssemantik des bestehenden
+  `grid_stress_index` ohne Entity-ID-Wechsel. Er benötigt Deutschland,
+  positive Last, Residuallast und Nettoimport, zeitlich passende Last-/Flow-
+  Daten (höchstens ein größeres Intervall auseinander) und Frequenz höchstens
+  fünf Minuten alt. Unpassende Zeitstempel ergeben `unknown`, Confidence 0
+  und `incompatible_input_age`; für andere Länder `country_reference_missing`.
+  Die 75-GW-Referenz und Komponenten stehen als Attribute bereit. Alte
+  Recorder-Werte sind nicht rückwirkend mit v2 vergleichbar.
+- Forecast-Abrufe verwenden ausschließlich die Energy-Charts-Forecast-
+  Endpunkte. Die Parser- und Fixture-Schnittstelle erwartet explizite
+  Metadaten einschließlich `substitute`; eine unbekannte, fehlende oder
+  ersetzte Forecast-Reihe wird nicht als gültig ausgegeben. Es gibt keinen
+  Istwert-Fallback. Vier Requests je Aktualisierung können das erste Setup
+  spürbar verzögern. Endpunkte, Antwortvertrag, Reihenabdeckung und Rechte
+  sind nicht live verifiziert.
+- CBPF wird ausschließlich als physikalischer Fluss interpretiert; keine
+  kommerziellen Handelspläne und kein Quellenwechsel. Energy-Charts ist
+  Standard bei neuen Setups; vorhandene ENTSO-E-Optionen bleiben bestehen.
+  Vollständige Grenzwerte und gemeinsame Zeitstempel sind Pflicht. Live-
+  Gebiete, Vorzeichen, Einheit und Rechte sind nicht bestätigt.
+- Lokales Wetter über Bright Sky ist nur bei explizitem Opt-in und Auswahl
+  dieser Quelle aktiv. Dabei werden die HA-Koordinaten an Bright Sky
+  übertragen. Fehlende Messwerte bleiben leer; Messwerte älter als 90 Minuten
+  erscheinen nicht als aktuell. Warnstufen werden nicht aus Severity-Text
+  abgeleitet. Bright Sky/DWD-Datenvertrag, Lizenz und Limits sind nicht live
+  verifiziert. DWD direkt sowie globales Energy Weather haben noch keinen
+  aktiven Adapter und bleiben unbekannt.
+- Die feste deutsche installierte Leistung im Energy-Weather-Modul ist ein
+  vom Nutzer vorgegebener Referenzwert (Onshore 72,8 GW, Offshore 11,8 GW,
+  Solar 122,7 GW), kein dynamischer Energy-Charts-Messwert. Die
+  Energy-Weather-Berechnung bleibt bis zu Forecast- und Warnungsadapter
+  unbekannt.
+- Neue Views und Quellen-/Aktualitätsattribute sind ergänzt. AGSI+ und SMARD
+  bleiben deaktiviert; bestehende Preis-Entities, IDs und historische
+  Konfigurationen werden nicht umbenannt oder automatisch umgeschaltet.
+
+## 2026-12-15: Energy Weather und technischer Umsetzungsbeginn
+
+Fachlich freigegeben sind Prognosen, globales und lokales Wetter,
+DWD-Warnungen, physikalische Stromflüsse, Importabhängigkeit, Grid Stress,
+Dashboardansichten und Diagnosen. Fehlende Live-Antworten verhindern ihre
+technische Vorbereitung nicht. AGSI+- und SMARD-Livezugriff sowie Live-
+Lizenz- und DNS-Prüfung bleiben technisch blockiert; Adapter dürfen nicht
+aktiviert werden. Fixtures sind keine echten Antworten oder Messwerte.
+
+Globales Wetter ist **Energy Weather**, keine Temperatur-/Niederschlags-
+Mittelung eines Landes und kein Hauptstadtwert. Es wird getrennt vom lokalen
+HA-Wetter und mit eigenem Opt-in vorbereitet. `energy_weather_state` bewertet
+Warnungen anhand ihrer Ereigniskategorie: Wind ab Stufe 3 oder ab Stufe 2 in
+mindestens drei Bundesländern, Wasser (Dauer-/Starkregen oder Hochwasser)
+ab Stufe 3 oder ab Stufe 2 in mindestens fünf Regionen; Schnee und Eis je
+ab Stufe 3. Mehrere gleichzeitig aktive Risikokategorien ergeben
+`multi_event`. Priorität: `multi_event`, `storm_risk`, `flood_risk`,
+`snow_risk`, `ice_risk`, `dark_doldrum`, `high_wind`, `solar_high`,
+`solar_low`, `normal`; Dürre bleibt mangels Pegeldaten unberechnet.
+
+`dark_doldrum` verlangt für mindestens sechs Stunden unterbrechungsfrei EE-
+Lastanteil < 25 %, Windleistung < 25 % und Solarleistung < 10 % der jeweils
+installierten Leistung. Das vorbereitete Modell prüft diese Dauer ab dem
+aktuellen Zeitpunkt; fehlen dafür Daten, bleibt dieser Zustand unbekannt.
+`high_wind` gilt ab 60 % installierter Windleistung, `solar_high` ab 50 %
+und `solar_low` unter 10 % nur von 08:00 bis vor 16:00 lokaler Zeit.
+Eine bestätigte Risikolage höherer Priorität benötigt keine Dunkelflaute-
+Prognose. Nicht zuordenbare Warnereignisse oder fehlende Warngebietsangaben
+dürfen nicht als Entwarnung behandelt werden.
+
+Der `energy_weather_score` ist `round(0.4 * wind + 0.4 * solar +
+0.2 * warnung)`; zwischen Stützstellen wird linear interpoliert und an den
+Enden begrenzt. Wind: 0/20/40/60/80 % → 0/25/50/75/100; Solar:
+0/10/25/50/75 % → 0/25/50/75/100. Warnung: keine/Stufe 1/2/3/4 →
+100/75/50/25/0. Alle erforderlichen Eingaben müssen vorliegen. Der Indikator
+ist keine Wettervorhersage, Netzbewertung oder Verbrauchsempfehlung.
+
+**Umsetzungsstand:** Analysefunktionen für das grüne Fenster, Energy Weather,
+physikalische Flusssummen und das neue Stressmodell sind isoliert getestet,
+aber noch nicht mit einer aktiven neuen Datenquelle verbunden. Inaktive
+Vorbereitungs-Entities bleiben `unknown`; ihre Quelldiagnosen zeigen
+`not_configured` oder `validation_required`. Globales/lokales Wetter lässt
+sich getrennt vormerken. Ein optionaler AGSI+-Schlüssel kann hinterlegt,
+geändert oder entfernt werden, aktiviert jedoch keinen Abruf. SMARD bleibt
+ebenfalls inaktiv. Der bestehende Stressindex nutzt weiterhin Modell 1;
+Umstellung und Kennzeichnung der Recorder-Historie sind noch offen.
+
 ## 2026-12-15: Methodik und Migration
 
 Diese Entscheidungen ersetzen ältere, widersprechende Pläne, nicht bereits

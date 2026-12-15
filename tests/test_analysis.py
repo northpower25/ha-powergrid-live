@@ -24,8 +24,16 @@ def _price(
     )
     source = SourceInfo("Energy-Charts", "price", start, "Energy-Charts", None)
     return PriceData(
-        "DE-LU", "EUR/MWh", "Europe/Berlin", minutes, start, points[0], None,
-        points, "", source,
+        "DE-LU",
+        "EUR/MWh",
+        "Europe/Berlin",
+        minutes,
+        start,
+        points[0],
+        None,
+        points,
+        "",
+        source,
     )
 
 
@@ -154,9 +162,7 @@ def test_negative_window_active_upcoming_and_open_ended() -> None:
     values[11:14] = [-1.0, -2.0, -0.5]
     values[20] = -3.0
     price = _price(_day(), values)
-    active = analyze_prices(
-        price, datetime(2026, 6, 1, 12, 15, tzinfo=BERLIN), BERLIN
-    )
+    active = analyze_prices(price, datetime(2026, 6, 1, 12, 15, tzinfo=BERLIN), BERLIN)
     assert active.current_negative is True
     window = active.negative_window
     assert window is not None and window.active and not window.open_ended

@@ -74,9 +74,7 @@ def test_parser_preserves_gaps_and_normalizes_utc_timestamps() -> None:
             "document type",
         ),
         (
-            _xml("DE", "FR").replace(
-                b"<in_Domain.mRID>DE</in_Domain.mRID>", b""
-            ),
+            _xml("DE", "FR").replace(b"<in_Domain.mRID>DE</in_Domain.mRID>", b""),
             "DE",
             "FR",
             "unexpected in-domain",

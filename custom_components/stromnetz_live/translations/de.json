@@ -8,11 +8,27 @@
     },
     "step": {
       "user": {
-        "description": "Energy-Charts benötigt keine Zugangsdaten. ENTSO-E-Stromflüsse sind optional und benötigen einen persönlichen API-Token. Der Token wird beim Einrichten nicht auf Gültigkeit geprüft.",
+        "description": "Energy-Charts-Prognosen werden für das ausgewählte Land abgefragt; Antworten sind nicht live verifiziert. Bright Sky erhält den Home-Assistant-Standort nur nach ausdrücklicher Aktivierung des lokalen Wetters. DWD direkt, globales Energy Weather, AGSI+ und SMARD sind nicht aktiviert.",
         "title": "Stromnetz Live einrichten",
         "data": {
+          "country": "Land für neue Prognose- und Energy-Weather-Funktionen",
+          "flow_source": "Quelle für physikalische Stromflüsse",
+          "weather_source": "Anbieter für lokales Wetter",
           "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
-          "entsoe_token": "Persönlicher ENTSO-E-API-Token"
+          "entsoe_token": "Persönlicher ENTSO-E-API-Token (für ENTSO-E erforderlich)",
+          "global_weather_enabled": "Global Energy Weather vormerken",
+          "local_weather_enabled": "Lokales Wetter ausdrücklich aktivieren",
+          "agsi_token": "AGSI+-API-Schlüssel vormerken (inaktiv)",
+          "agsi_remove_token": "Gespeicherten AGSI+-Schlüssel entfernen"
+        },
+        "data_description": {
+          "country": "Gilt nur für neue Prognose- und globale Energy-Weather-Funktionen. Bestehende Deutschland-Entitäten bleiben unverändert.",
+          "flow_source": "Energy-Charts-CBPF ist nicht live verifiziert. ENTSO-E benötigt einen persönlichen Token. Es gibt keinen automatischen Quellenwechsel.",
+          "weather_source": "Bright Sky wird nur für Opt-in-lokales Wetter verwendet. DWD direkt und globales Wetter sind noch nicht implementiert.",
+          "entsoe_token": "Token im ENTSO-E-Transparenzportal erstellen: https://transparency.entsoe.eu/ . Home Assistant speichert den Token in den Integrationsoptionen.",
+          "global_weather_enabled": "Ein globaler DWD-Warnungsadapter ist noch nicht aktiv; die Entität bleibt unbekannt.",
+          "local_weather_enabled": "Bei Aktivierung mit Bright Sky werden der konfigurierte Home-Assistant-Breitengrad und -Längengrad an https://brightsky.dev/ übertragen. Kein Token erforderlich.",
+          "agsi_token": "Nur Vorbereitung; es werden keine AGSI+-Anfragen gestellt. API-Informationen: https://agsi.gie.eu/ ."
         }
       }
     }
@@ -25,10 +41,17 @@
     "step": {
       "init": {
         "title": "Datenquellen und experimentelle Indikatoren",
-        "description": "ENTSO-E-Flüsse sind optional. Token leer lassen, um einen vorhandenen Token beizubehalten; beim Deaktivieren wird er gelöscht. Der Token wird hier nicht auf Gültigkeit geprüft. Die Indikatoren sind keine Netzsicherheitsbewertung. Änderungen laden die Integration neu.",
+        "description": "Das Land gilt nur für neue Prognose- und Energy-Weather-Funktionen; bestehende Deutschland-Entitäten bleiben unverändert. Prognosedaten sind nicht live verifiziert. Bright Sky überträgt den Standort nur bei aktiviertem lokalem Wetter. Globales Energy Weather und DWD direkt sind nicht aktiv. ENTSO-E-Tokens werden leer gelassen, um sie beizubehalten; Änderungen laden die Integration neu.",
         "data": {
+          "country": "Land für neue Prognose- und Energy-Weather-Funktionen",
+          "flow_source": "Quelle für physikalische Stromflüsse",
+          "weather_source": "Anbieter für lokales Wetter",
           "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
           "entsoe_token": "Persönlicher ENTSO-E-API-Token",
+          "global_weather_enabled": "Global Energy Weather vormerken",
+          "local_weather_enabled": "Lokalen Wetterkontext vormerken",
+          "agsi_token": "AGSI+-API-Schlüssel vormerken (inaktiv)",
+          "agsi_remove_token": "Gespeicherten AGSI+-Schlüssel entfernen",
           "signal_green_share": "Ampel: EE-Anteil Grün ab (%)",
           "signal_yellow_share": "Ampel: EE-Anteil Gelb ab (%)",
           "signal_median_factor": "Ampel: Faktor für Tagesmedian",
@@ -44,6 +67,13 @@
           "stress_observation": "Index: Beobachtung ab",
           "stress_high": "Index: Belastet ab",
           "stress_critical": "Index: Kritisch ab"
+        },
+        "data_description": {
+          "flow_source": "Energy-Charts-CBPF ist nicht live verifiziert. ENTSO-E benötigt einen persönlichen Token. Es gibt keinen automatischen Quellenwechsel.",
+          "weather_source": "Bright Sky wird nur für Opt-in-lokales Wetter verwendet. DWD direkt und globales Wetter sind noch nicht implementiert.",
+          "entsoe_token": "Token im ENTSO-E-Transparenzportal erstellen: https://transparency.entsoe.eu/ . Home Assistant speichert den Token in den Integrationsoptionen.",
+          "global_weather_enabled": "Ein globaler DWD-Warnungsadapter ist noch nicht aktiv; die Entität bleibt unbekannt.",
+          "local_weather_enabled": "Bei Aktivierung mit Bright Sky werden der konfigurierte Home-Assistant-Breitengrad und -Längengrad an https://brightsky.dev/ übertragen. Kein Token erforderlich."
         }
       }
     }

@@ -15,8 +15,11 @@ from zoneinfo import ZoneInfo
 import aiohttp
 
 from .models import (
+    ForecastData,
+    ForecastSeriesData,
     FrequencyData,
     GenerationData,
+    PhysicalFlowsData,
     PriceData,
 )
 
@@ -147,9 +150,7 @@ class EnergyChartsClient:
             retrieved_at=datetime.now(UTC),
         )
 
-    async def async_get_price_data(
-        self, *, now: datetime | None = None
-    ) -> PriceData:
+    async def async_get_price_data(self, *, now: datetime | None = None) -> PriceData:
         """Fetch current and next DE-LU day-ahead price intervals."""
         request_time = _require_aware_now(now).astimezone(GERMAN_TIMEZONE)
         local_date = request_time.date()
@@ -165,6 +166,95 @@ class EnergyChartsClient:
             response,
             retrieved_at=datetime.now(UTC),
             now=request_time,
+        )
+
+    async def async_get_forecast_data(
+        self, *, country: str, now: datetime | None = None
+    ) -> ForecastData:
+        """Fetch day-ahead forecast series without substituting measurements."""
+        normalized_country = country.strip().lower()
+        if normalized_country not in {"de", "at", "ch"}:
+            return ForecastData(
+                country=country.upper(),
+                series={},
+                errors={"country": "country_not_supported"},
+            )
+        request_time = _require_aware_now(now).astimezone(GERMAN_TIMEZONE)
+        start = request_time.date().isoformat()
+        end = (request_time.date() + timedelta(days=2)).isoformat()
+        specs = (
+            ("generation_wind", "/v2/public_power_forecast", "wind", "day-ahead"),
+            ("generation_solar", "/v2/public_power_forecast", "solar", "day-ahead"),
+            ("load", "/v2/public_power_forecast", "load", "day-ahead"),
+            ("renewables_share", "/v2/ren_share_forecast", None, "day-ahead"),
+        )
+
+        async def fetch(
+            field: str,
+            endpoint: str,
+            production_type: str | None,
+            forecast_type: str,
+        ) -> ForecastSeriesData:
+            params = {
+                "country": normalized_country,
+                "forecast_type": forecast_type,
+                "start": start,
+                "end": end,
+            }
+            if production_type is not None:
+                params["production_type"] = production_type
+            response = await self._async_get_json(endpoint, params=params)
+            return ForecastSeriesData.from_response(
+                response,
+                field=(
+                    "renewables_share"
+                    if field == "renewables_share"
+                    else field.removeprefix("generation_")
+                    if field.startswith("generation_")
+                    else field
+                ),
+                country=normalized_country,
+                retrieved_at=datetime.now(UTC),
+            )
+
+        results = await asyncio.gather(
+            *(
+                fetch(field, endpoint, production_type, forecast_type)
+                for field, endpoint, production_type, forecast_type in specs
+            ),
+            return_exceptions=True,
+        )
+        series: dict[str, ForecastSeriesData] = {}
+        errors: dict[str, str] = {}
+        for (field, _, _, _), result in zip(specs, results, strict=True):
+            if isinstance(result, ForecastSeriesData):
+                series[field] = result
+            elif isinstance(result, Exception):
+                errors[field] = str(result)
+            elif isinstance(result, BaseException):
+                raise result
+        return ForecastData(
+            country=normalized_country.upper(), series=series, errors=errors
+        )
+
+    async def async_get_physical_flows(
+        self, *, now: datetime | None = None
+    ) -> PhysicalFlowsData:
+        """Fetch signed physical border flows for Germany from Energy-Charts."""
+        request_time = _require_aware_now(now).astimezone(GERMAN_TIMEZONE)
+        end = request_time.date()
+        start = end - timedelta(days=1)
+        response = await self._async_get_json(
+            "/v2/cbpf",
+            params={
+                "country": "de",
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+            },
+        )
+        return PhysicalFlowsData.from_energy_charts_response(
+            response,
+            retrieved_at=datetime.now(UTC),
         )
 
     async def _async_get_json(
@@ -228,18 +318,14 @@ class EnergyChartsClient:
                 if attempt == self._max_retries:
                     raise EnergyChartsTimeoutError(path, "request timed out") from err
                 self._set_endpoint_delay(path, _backoff_seconds(attempt))
-                LOGGER.debug(
-                    "Energy-Charts request timed out for %s; retrying", path
-                )
+                LOGGER.debug("Energy-Charts request timed out for %s; retrying", path)
             except aiohttp.ClientError as err:
                 if attempt == self._max_retries:
                     raise EnergyChartsConnectionError(
                         path, "request failed due to a connection error"
                     ) from err
                 self._set_endpoint_delay(path, _backoff_seconds(attempt))
-                LOGGER.debug(
-                    "Energy-Charts connection error for %s; retrying", path
-                )
+                LOGGER.debug("Energy-Charts connection error for %s; retrying", path)
         raise EnergyChartsClientError(path, "request retries exhausted")
 
     async def _async_wait_for_endpoint(self, path: str) -> None:
