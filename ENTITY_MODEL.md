@@ -1,5 +1,14 @@
 # Entitätenkonzept
 
+Die am 15. Dezember 2026 festgelegte
+[Methodik](docs/DECISIONS.md#2026-12-15-methodik-und-migration) hat bei
+Widersprüchen Vorrang. Bestehende Preis-Entities bleiben unverändert; Aliase
+und automatische Quellenwechsel sind ausgeschlossen.
+
+`carbon_intensity` ist als Intensität klassifizierter öffentlicher Erzeugung
+ohne Importe umgesetzt; Grenzen und Diagnose siehe
+[Methodik](docs/DECISIONS.md#2026-12-15-methodik-und-migration).
+
 Dies ist ein Zielmodell, keine Liste existierender Entitäten oder Zusage verfügbarer Daten. Alle IDs sind Vorschläge unter der Domain `stromnetz_live`; tatsächliche IDs, Verfügbarkeit und Umfang ergeben sich erst aus freigegebenen Quellen und Home-Assistant-Konventionen. Jedes fachliche Kapitel ist die angeforderte Kategorie. Die letzte Spalte bezeichnet zusätzlich die Home-Assistant-Entitätskategorie: `–` bedeutet keine, `diagnostic` eine Diagnoseentität.
 
 `measurement`, `total` und `total_increasing` sind mögliche State Classes; `–` bedeutet keine. `power`, `energy`, `frequency` und `timestamp` sind vorgesehene Device Classes; `–` bedeutet keine. Die tatsächliche Zulässigkeit jeder Kombination ist bei Implementierung gegen die dann gültige Home-Assistant-Version zu prüfen. Prozentwerte, Preisverhältnisse und CO₂-Intensität erhalten keine unpassende Device Class.
@@ -30,6 +39,8 @@ Der regionale Status und seine Warnung gelten ausschließlich für die abgedeckt
 |---|---|---|---|---|
 | `sensor.stromnetz_live_renewables_share_generation` | % | measurement | – | – |
 | `sensor.stromnetz_live_renewables_share_load` | % | measurement | – | – |
+| `sensor.stromnetz_live_calculated_renewables_share_load` | % | measurement | – | – |
+| `sensor.stromnetz_live_renewables_share_load_delta` | Prozentpunkte (`%`) | measurement | – | – |
 | `sensor.stromnetz_live_wind_share_generation` | % | measurement | – | – |
 | `sensor.stromnetz_live_solar_share_generation` | % | measurement | – | – |
 | `sensor.stromnetz_live_hydro_share_generation` | % | measurement | – | – |

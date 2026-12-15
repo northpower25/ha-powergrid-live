@@ -58,15 +58,19 @@ from custom_components.stromnetz_live.models import (
 )
 from custom_components.stromnetz_live.sensor import (
     ANALYSIS_NAMES,
+    CARBON_INTENSITY_KEY,
     EXPERIMENTAL_NAMES,
     FLOW_SENSOR_NAMES,
     MIX_NAMES,
     MIX_SERIES,
+    RENEWABLE_LOAD_ANALYSIS_NAMES,
     REQUIRED,
     SENSOR_NAMES,
+    CarbonIntensitySensor,
     ExperimentalSensor,
     MixSensor,
     PhysicalFlowSensor,
+    RenewableLoadAnalysisSensor,
     StromnetzSensor,
     analysis_attributes,
 )
@@ -184,12 +188,20 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         assert len(registered_entities) == (
             len(SENSOR_NAMES)
             + len(ANALYSIS_NAMES)
+            + len(RENEWABLE_LOAD_ANALYSIS_NAMES)
+            + 1
             + len(EXPERIMENTAL_NAMES)
             + len(MIX_NAMES)
             + 10
         )
-        for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES):
+        for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES, *RENEWABLE_LOAD_ANALYSIS_NAMES):
             assert hass.states.get(f"sensor.stromnetz_live_{key}") is not None
+        calculated = hass.states.get(
+            "sensor.stromnetz_live_calculated_renewables_share_load"
+        )
+        assert calculated is not None and calculated.state == "unknown"
+        carbon = hass.states.get(f"sensor.stromnetz_live_{CARBON_INTENSITY_KEY}")
+        assert carbon is not None and carbon.state == "unknown"
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.sidebar_title == "Stromnetz Live"
         assert panel.config["_panel_custom"]["module_url"] == MODULE_URL
@@ -720,6 +732,165 @@ async def test_renewable_load_share_uses_its_own_timestamp(hass: HomeAssistant) 
         return_value=timestamp - timedelta(seconds=1),
     ):
         assert sensor.native_value is None
+
+
+async def test_calculated_renewable_share_and_delta(hass: HomeAssistant) -> None:
+    client, _ = _mock_api_client()
+    coordinator = StromnetzLiveCoordinator(hass, client)
+    data = _make_data()
+    assert data.generation is not None
+    assert data.generation.load is not None
+    timestamp = NOW - timedelta(minutes=7)
+    series = {key: (DataPoint(timestamp, 10.0),) for key in REQUIRED}
+    generation = replace(
+        data.generation,
+        series=series,
+        renewable_share_generation=(DataPoint(timestamp, 50.0),),
+        renewable_share_load=(DataPoint(timestamp, 55.0),),
+    )
+    load = replace(data.generation.load, points=(DataPoint(timestamp, 50.0),))
+    coordinator.data = replace(data, generation=generation, load=load)
+    sensor = RenewableLoadAnalysisSensor(
+        coordinator, "entry", "calculated_renewables_share_load"
+    )
+    delta = RenewableLoadAnalysisSensor(
+        coordinator, "entry", "renewables_share_load_delta"
+    )
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        assert sensor.native_value == 150
+        assert delta.native_value == 95
+        assert sensor.extra_state_attributes["confidence"] == 75
+        assert sensor.extra_state_attributes["measurement_kind"] == "derived"
+        assert sensor.extra_state_attributes["source_type"] == "calculation"
+        assert sensor.extra_state_attributes["renewable_generation_method"] == (
+            "provider_generation_share"
+        )
+        assert (
+            sensor.extra_state_attributes["valid_until"]
+            == (timestamp + timedelta(minutes=40)).isoformat()
+        )
+        coordinator.data = replace(
+            data, generation=replace(generation, renewable_share_load=()), load=load
+        )
+        assert sensor.native_value == 150
+        assert delta.native_value is None
+        coordinator.data = replace(
+            data,
+            generation=generation,
+            load=replace(load, points=(DataPoint(timestamp, 0),)),
+        )
+        assert sensor.native_value is None
+        coordinator.data = replace(
+            data,
+            generation=generation,
+            load=replace(
+                load, points=(DataPoint(timestamp - timedelta(minutes=15), 50),)
+            ),
+        )
+        assert sensor.native_value is None
+        coordinator.data = replace(
+            data,
+            generation=replace(generation, renewable_share_generation=()),
+            load=load,
+        )
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["confidence"] == 0
+
+    coordinator.data = replace(data, generation=generation, load=load)
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=timestamp + timedelta(minutes=40, seconds=1),
+    ):
+        assert sensor.native_value is None
+
+
+async def test_carbon_intensity_classifies_and_excludes_unknown(
+    hass: HomeAssistant,
+) -> None:
+    client, _ = _mock_api_client()
+    coordinator = StromnetzLiveCoordinator(hass, client)
+    data = _make_data()
+    assert data.generation is not None
+    timestamp = NOW - timedelta(minutes=1)
+    series = {key: (DataPoint(timestamp, 0),) for key in REQUIRED}
+    series["nuclear"] = (DataPoint(timestamp, 0),)
+    series.update(
+        wind_onshore=(DataPoint(timestamp, 49),),
+        fossil_gas=(DataPoint(timestamp, 50),),
+        waste=(DataPoint(timestamp, 1),),
+    )
+    generation = replace(data.generation, series=series)
+    coordinator.data = replace(data, generation=generation)
+    sensor = CarbonIntensitySensor(coordinator, "entry")
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        assert sensor.native_value == pytest.approx((49 * 12 + 50 * 490) / 99, abs=0.01)
+        attrs = sensor.extra_state_attributes
+        assert attrs["classified_generation_mw"] == 99
+        assert attrs["unmapped_generation_mw"] == 1
+        assert attrs["unmapped_generation_share"] == 1
+        assert attrs["calculation_method"] == "classified_generation_only"
+        assert attrs["confidence"] == 50
+        assert attrs["imports_included"] is False
+        assert attrs["diagnostic_reason"] is None
+
+        # Two individually sub-1% categories exceed the sum threshold.
+        series["waste"] = (DataPoint(timestamp, 0.6),)
+        series["others"] = (DataPoint(timestamp, 0.6),)
+        coordinator.data = replace(data, generation=replace(generation, series=series))
+        assert sensor.native_value is None
+        attrs = sensor.extra_state_attributes
+        assert attrs["unmapped_generation_share"] > 1
+        assert attrs["confidence"] == 0
+        assert attrs["diagnostic_reason"] == "unmapped_generation_categories"
+        assert attrs["valid_until"] is None
+
+        series["waste"] = (DataPoint(timestamp, 0),)
+        series["others"] = (DataPoint(timestamp, 0),)
+        coordinator.data = replace(data, generation=replace(generation, series=series))
+        assert sensor.native_value is not None
+        series["nuclear"] = (DataPoint(timestamp, 200),)
+        coordinator.data = replace(data, generation=replace(generation, series=series))
+        assert sensor.native_value is None
+        assert (
+            sensor.extra_state_attributes["diagnostic_reason"]
+            == "unmapped_generation_categories"
+        )
+        series["nuclear"] = (DataPoint(timestamp, 0),)
+        coordinator.data = replace(data, generation=replace(generation, series=series))
+
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=timestamp + timedelta(minutes=40, seconds=1),
+    ):
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["diagnostic_reason"] == "stale_generation"
+        assert sensor.extra_state_attributes["confidence"] == 0
+
+    without_nuclear = {key: value for key, value in series.items() if key != "nuclear"}
+    coordinator.data = replace(
+        data, generation=replace(generation, series=without_nuclear)
+    )
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["confidence"] == 0
+
+    coordinator.data = replace(
+        data,
+        generation=replace(
+            generation, series={"wind_onshore": series["wind_onshore"]}
+        ),
+    )
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["confidence"] == 0
 
 
 async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:

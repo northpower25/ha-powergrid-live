@@ -1,5 +1,10 @@
 # Architekturkonzept
 
+Bei widersprüchlichen älteren Planungen gelten die
+[aktuellen Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration).
+Den tatsächlichen Implementierungsstand zeigt die
+[Feature-Gap-Analyse](feature_gap_analyse.md).
+
 ## Ziel und Entscheidungsgrundlage
 
 Geplant ist eine eigenständige lokale Home-Assistant-Custom-Integration mit der Domain `stromnetz_live`. Sie erschließt fachliche Inhalte und Mehrwerte direkt aus Primärquellen. Stromnetz Live ist ausschließlich fachliche Referenz und Inspiration: Weder deren Implementierung, JavaScript, interne Endpunkte oder Berechnungen noch Website-Scraping werden vorausgesetzt. Eine optische oder numerische 1:1-Nachbildung ist kein Ziel.

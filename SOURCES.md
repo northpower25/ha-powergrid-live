@@ -1,5 +1,30 @@
 # Datenquellenanalyse
 
+## Quellenprüfung für die neuen Phasen
+
+Stand 15. Dezember 2026: Die Angaben stammen aus indexierten
+Anbieterdokumenten; ein direkter Live-Abruf scheiterte in dieser
+Entwicklungsumgebung an DNS. Die Tabelle ist eine **Vorprüfung**, keine
+Freigabe. Status „offen“ bedeutet: Vor Aktivierung direkt anhand einer
+bereinigten Antwort, aktueller Anbieterbedingungen und der Zielinstallation
+bestätigen. Neue, nicht verifizierte oder rechtlich ungeklärte Adapter
+bleiben deaktiviert und sollen `not configured` anzeigen. Bestehende
+Anbindungen werden dadurch nicht stillschweigend deaktiviert.
+
+| Quelle / geplanter Endpunkt | Authentifizierung / Limit | Lizenz und Attribution | Auflösung, Aktualisierung, Datenvertrag und Fehler |
+|---|---|---|---|
+| [Energy-Charts `/v2/cbpf`](https://api.energy-charts.info/) – physikalische Grenzflüsse | Laut API-Katalog ohne Token; Standardlimit 2/min pro IP und Endpunkt, Burst 4, dynamisch reduzierbar; `Retry-After` beachten. | Laut Katalog grundsätzlich CC BY 4.0 mit `energy-charts.info`, sofern die Antwort nichts Abweichendes angibt; konkrete Antwort prüfen. | Indexierte Beschreibung: GW, positiver Import, negativer Export, Länderreihen und Summe. Reale Reihen, Grenzen, gemeinsame Intervalle, Herkunft, Auflösung und Verzug offen; HTTP-/Schemafehler und fehlende Länder dürfen keine Nullsummen erzeugen. |
+| [Energy-Charts Forecast](https://api.energy-charts.info/) – `/v2/public_power_forecast`, `/v2/ren_share_forecast` | Ohne Token laut Katalog; gleiches Standardlimit pro Endpunkt und IP. | Katalogangaben wie oben; Lizenz jeder tatsächlichen Antwort prüfen. | Prognoseleistung in MW bzw. prognostizierter EE-Lastanteil in % dokumentiert. Konkrete Reihen-IDs, Modellzeit, Zeitauflösung, Horizon und Veröffentlichung offen; Fehler/Lücken nicht durch Istwerte ersetzen. |
+| [DWD Open Data](https://www.dwd.de/DE/leistungen/opendata/opendata.html) – Produkt noch zu wählen | Öffentlicher Zugang; produktspezifische Zugriffsvorgaben und Limits offen. | DWD nennt weitgehend entgeltfreie Daten und eigene Nutzungsbedingungen; Lizenz und Quellenangabe des konkreten Produkts offen. | Datenformat, Abrufintervall, weltweite Gebietsabdeckung, Warngebiete, Warnstufen und Fehlerverhalten produktbezogen belegen; Warnungen außerhalb der Abdeckung nicht als Entwarnung anzeigen. |
+| [Bright Sky](https://brightsky.dev/docs/) – `/current_weather`, `/alerts` | Öffentliche Instanz laut Anbieter ohne API-Key; Limits offen. | Vermittelt DWD-Daten; laut Anbieter gelten DWD-Nutzungsbedingungen. Rechte, Attribution und Dienstbedingungen konkret prüfen. | API-/Warnschema, Auflösung, Aktualität, Standort-/Warngebietsbezug und Fehlerfälle offen. Getrenntes Opt-in für Koordinatenübertragung; kein automatischer Wechsel zu DWD. |
+| [ENTSO-E A11](docs/ENTSOE_PHYSICAL_FLOWS.md) – `/api` | Persönlicher API-Token; Rechte und aktuelle Limits je Datensatz offen. | ENTSO-E Transparency Platform; tatsächliche A11-Weiterverwendung und Attribution offen. | Implementierung prüft XML, Gebiete, Richtung, MW und Zeitauflösung; reale Antwort, Abdeckung und Verzug nicht live nachgewiesen. Bereits bestehender opt-in Adapter bleibt unverändert. |
+| [GIE AGSI+](https://www.gie.eu/transparency-platform/GIE_API_documentation_v013.pdf) – `/api` | Registrierung und persönlicher Schlüssel per `x-key`; aktuelles Limit offen. | GIE-Quellenangabe laut Handbuch erforderlich; Bedingungen und Attribution im konkreten Einsatz bestätigen. | Gastageswerte einschließlich `full` und `gasInStorage` beschrieben; Veröffentlichung, TWh, Änderungsverhalten, Schema und Fehlerantworten live prüfen. `-` oder fehlende Werte nicht als null behandeln. |
+
+Die Quellen und der geplante Nutzungsumfang sind ebenfalls in den
+[Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration)
+beschrieben. Neue Sensoreingaben werden erst nach fachlicher Freigabe genutzt;
+es erfolgt kein automatischer Anbieterwechsel und kein Website-Scraping.
+
 Stand der Recherche: 13. Dezember 2026. Ausgewertet wurden ein vom Auftraggeber bereitgestellter HTML-Export der Startseite und ein sechsseitiger PDF-Ausdruck. Sie zeigen Momentaufnahmen vom 13. Dezember 2026 um 20:50 beziehungsweise 20:51 Uhr; sie sind nicht im Repository enthalten. Die Live-Seite und Original-API-Dokumentationen waren in dieser Umgebung nicht direkt abrufbar. Weitere Aussagen beruhen auf indexierten Ausschnitten der [Methodikseite](https://stromnetz-live.de/info) und von Anbieterdokumentationen. Verfügbarkeit, aktuelle Bedingungen und konkrete Antwortdaten müssen vor einer Implementierung direkt geprüft werden.
 
 Der HTML-Export verweist auf separate Dateien `anlagen.js` und `home.js`; diese wurden nicht mitgeliefert. Deshalb belegen die Unterlagen weder konkrete Netzwerkaufrufe noch, welche Endpunkte die Website tatsächlich verwendet. Unterseiten, Karteninteraktionen und dynamische Zustände sind nicht vollständig erfasst.
