@@ -22,7 +22,7 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 |---|---|
 | Energiezentrale | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, experimentelle Ampel und Index, Quellenstatus, Datenalter und Abrufzeiten |
 | Übersicht | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, Quellen-/Coordinator-Status, Last-/Erzeugungsverlauf 24 h |
-| Strommix | vier bisherige Anteile sowie Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
+| Strommix | Erzeugungsanteile und separat der veröffentlichte EE-Anteil an der Last sowie Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
 | Netzfrequenz | Wert, Sollwert 50 Hz, Abweichung, Orientierung und 30-min-/24-h-Verlauf; Messort Freiburg |
 | Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Analysekacheln (günstigste Stunde/3 Stunden, teuerste Stunde, Preis-Rang, Tagesmin/-max) und Hinweis auf negatives Preisfenster, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
 | Stromflüsse (nur mit ENTSO-E-Opt-in) | physikalischer Gesamtimport/-export, Nettofluss, Importabhängigkeit, angeforderte Nachbarländer, 24-h-Historie, Quelle/Messzeit/Abrufzeit |
@@ -34,6 +34,9 @@ Sie sind **keine** Schutzfunktion oder Bewertung der bundesweiten Netzsicherheit
 Wind und Solar sind Teil des EE-Anteils und dürfen nicht mit diesem addiert
 werden. Fossil ist als Untergrenze gekennzeichnet und umfasst nur eindeutig
 fossile Kategorien; siehe [Fossilklassifikation](FOSSIL_CLASSIFICATION.md).
+Der EE-Anteil an der Last ist eine getrennte Anbieterkennzahl und keine
+Aussage über den Haushaltsstrommix; seine Bilanzgrenzen sind nicht vollständig
+belegt. Die Kennzahl kann über 100 % liegen.
 Nicht verfügbare Daten bleiben unbekannt.
 
 Ampel und Index sind experimentelle Eigenmodelle und **keine**

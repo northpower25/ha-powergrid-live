@@ -5,6 +5,7 @@ const LABELS = {
   load: ["Last Deutschland", "mdi:transmission-tower"],
   generation_total: ["Öffentliche Erzeugung", "mdi:flash"],
   renewables_share_generation: ["Erneuerbare", "mdi:leaf"],
+  renewables_share_load: ["EE-Anteil an Last", "mdi:leaf"],
   wind_share_generation: ["Wind", "mdi:weather-windy"],
   solar_share_generation: ["Solar", "mdi:white-balance-sunny"],
   fossil_share_generation: ["Fossil (Untergrenze)", "mdi:factory"],
@@ -396,12 +397,12 @@ class StromnetzLiveCard extends HTMLElement {
           "renewables_share_generation", "day_ahead_price", "day_ahead_price_next_interval",
           ...(mode === "energy_center" ? ["powergrid_signal", "grid_stress_index"] : [])]
       : mode === "mix"
-        ? ["renewables_share_generation", "wind_share_generation", "solar_share_generation", "fossil_share_generation",
+        ? ["renewables_share_generation", "renewables_share_load", "wind_share_generation", "solar_share_generation", "fossil_share_generation",
            ...["gas", "lignite", "hard_coal", "biomass", "hydro", "pumped_storage", "other"].flatMap((key) => [`${key}_generation`, `${key}_share_generation`])]
         : ["day_ahead_price", "day_ahead_price_next_interval",
            ...(mode === "market" ? ["price_next_cheapest_hour", "price_next_cheapest_3h_start",
              "price_next_expensive_hour", "price_current_rank", "price_today_min", "price_today_max"] : [])];
-    if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
+    if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Der EE-Anteil an der Last ist eine separate Energy-Charts-Kennzahl und kein Haushaltsstrommix. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
     if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten. Die Analysewerte sind keine Handlungsempfehlungen."));
     if (mode === "market") this.negativeWindow(card);
     const grid = this.node("div", "grid");

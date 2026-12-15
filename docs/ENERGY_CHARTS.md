@@ -96,6 +96,7 @@ Die Sensorplattform stellt die folgenden MVP-Werte bereit, sofern die jeweils er
 | `grid_frequency_updated` | Zeitstempel des letzten nutzbaren Frequenz-Datenpunkts, nicht `generated_at`. |
 | `generation_total` | Nur aus vollständigen, nicht überlappenden und kompatiblen Erzeugungskategorien berechenbar. Der Adapter summiert nicht ungeprüfte Kategorien. |
 | `renewables_share_generation`, `wind_share_generation`, `solar_share_generation`, `fossil_share_generation` | Anteile mit gemeinsamem gültigem Gesamterzeugungsnenner. Fossil ist die explizit gekennzeichnete Untergrenze der eindeutig fossilen Reihen, keine vollständige fossile Summe; siehe [Fossilklassifikation](FOSSIL_CLASSIFICATION.md). |
+| `renewables_share_load` | Vom Anbieter veröffentlichter `renewable_share_of_load` in Prozent, nicht selbst aus Last und Erzeugung berechnet. Die genaue Lastbilanz ist nicht vollständig dokumentiert; die Kennzahl ist kein Haushaltsstrommix und kann über 100 % liegen. Fehlende, negative, nicht endliche, falsch bezeichnete oder veraltete Werte werden nicht ausgegeben. Kein zusätzlicher Abruf. |
 | `day_ahead_price` | Aktueller Preis-Datenpunkt in `PriceData.current`; Gebotszone DE-LU und aktueller Intervallbeginn verpflichtend. |
 | `day_ahead_price_next_interval` | `PriceData.next_interval`, sofern vorhanden. Kein Preis aus einem zukünftigen Tages- oder Prognose-Endpunkt fehlinterpretieren. |
 | `load` | `LoadData.points[-1]`, sofern gültig und nicht veraltet. Die Akzeptanz trotz eingeschränkter Bilanzdefinition ist in [DECISIONS.md](DECISIONS.md) dokumentiert. |

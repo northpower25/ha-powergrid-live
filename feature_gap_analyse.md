@@ -1,48 +1,57 @@
 # Feature-Gap-Analyse
 
-**Stand:** 14. Dezember 2026  
-**Grundlage:** aktueller Repository-Stand auf `main`, insbesondere [README](README.md), [MVP](MVP.md), [Roadmap](ROADMAP.md), [Projektentscheidungen](docs/DECISIONS.md), [Dashboard-Implementierung](docs/DASHBOARD_IMPLEMENTATION.md) und die dort verlinkten Quellen- und Implementierungsdokumente.  
-**GitHub-Vorgänge:** Zum Prüfzeitpunkt keine offenen Issues oder Pull Requests.
+**Stand:** 15. Dezember 2026
 
-Diese Analyse trennt fehlende Implementierung von offenen fachlichen Entscheidungen und externen Freigaben. Ein dokumentiertes Zukunftsthema ist nicht automatisch ein bereits zugesagtes Release-Feature.
+**Grundlage:** `main` nach dem Merge der optionalen ENTSO-E-Stromflüsse sowie
+die Ergänzung des EE-Anteils an der Last. Zukunftsziele sind keine
+automatische Zusage für ein bestimmtes Release.
 
-## Kurzfazit
+## Aktueller Stand
 
-Die Kernintegration, Preisanalyse und ein eigenes Sidebar-Dashboard sind bereits implementiert. Die wesentlichen noch offenen Arbeiten betreffen die in der Roadmap aufgeführten Folgephasen, einzelne Entscheidungen zur Kompatibilität der bestehenden Preis-Entities, quellenübergreifende Metadaten sowie Release- und Live-Verifikation. Die Lastreihe `load` wird bereits verwendet; ihre verbleibende fachliche Unsicherheit ist ausdrücklich durch eine Projektentscheidung akzeptiert und daher kein noch fehlender Adapter.
+Energy-Charts liefert Frequenz, öffentliche Erzeugung, Last und
+Day-Ahead-Preise. Preisanalyse, Diagnose und ein eigenes Sidebar-Panel sind
+implementiert. Der Fossilanteil ist eine Untergrenze der **Erzeugung**.
+Die separate Anbieterreihe `renewable_share_of_load` wird als
+`sensor.stromnetz_live_renewables_share_load` angezeigt; ihre Bilanzgrenzen
+sind nicht vollständig dokumentiert. Sie ist kein Haushaltsstrommix.
 
-## Offene Implementierungen und Klärungen
+Optional sind ENTSO-E-A11-Stromflüsse mit persönlichem Token, Länderwerten,
+Gesamt- und Nettoflüssen, Importabhängigkeit und Dashboard verfügbar. Das
+Live-Antwortschema, die Gebietsabdeckung und die Rechte für A11 sind noch
+nicht bestätigt. Eine vollständige Summe benötigt gemeinsame Daten für alle
+abgefragten Grenzen; die Importabhängigkeit benötigt zusätzlich einen
+zeitgleichen, positiven Lastwert.
 
-| Bereich | Bereits vorhanden | Noch offen: Implementierung | Benötigte Entscheidung / Zuarbeit | Mögliche Auswirkungen |
-|---|---|---|---|---|
-| **1. Preisanalyse und Fallback** | Preis-Rang, Tagesminimum/-maximum, günstigste/teuerste Stunde, 3-Stunden-Fenster und negatives Preisfenster sind implementiert und im Markt-Dashboard sichtbar. | SMARD-Fallback und sichtbarer, nachvollziehbarer Quellenwechsel fehlen. | Entscheiden, ob die geplanten Schlüssel `price_rank`, `cheapest_hour`, `expensive_hour` usw. zusätzlich als Aliase eingeführt oder bestehende Entity-IDs beibehalten werden. Für SMARD Preise Datenzugang, Rechte und gleichwertige Semantik prüfen. | Umbenennen kann bestehende Automationen und Recorder-Statistiken brechen. Ein zusätzlicher Anbieter erhöht Fehler-, Wartungs- und Abrufaufwand; Daten dürfen nicht still als gleichwertig ausgegeben werden. |
-| **2. Stromflüsse Europa** | Keine Import-/Export-Sensoren laut Release Notes. | Import, Export, Nettofluss und Importabhängigkeit sowie passende Entitäten und Ansicht implementieren. | Zuerst Handels- oder physikalische Flüsse, Länder-/Grenzabdeckung, Vorzeichen, Einheit, Zeitauflösung und Nenner festlegen. ENTSO-E-Zugang und Datenrechte prüfen; Energy-Charts nur nach Prüfung als Quelle/Fallback freigeben. | Uneinheitliche Flussdefinitionen oder fehlende Grenzen verfälschen Salden und Abhängigkeit. Zusätzliche Abfragen belasten Limits und verlängern Updates. |
-| **3. EE-Prognosen** | Prognosedaten werden nicht als Istwerte ausgegeben; eine Prognosefunktion ist nicht implementiert. | Wind-, Solar- und EE-Prognosen sowie „bestes grünes Zeitfenster“ samt eigener Anzeige implementieren. | Energy-Charts-Prognosereihen, Veröffentlichung, Einheiten, räumlicher Bezug, Prognosehorizont, Fensterlänge und Optimierungskriterium verifizieren. Entity-IDs und Umgang mit Lücken festlegen. Kein Istwert als Ersatz. | Forecast-Zeit und Messzeit sind verschieden; unklare Zusammenführung könnte veraltete oder nicht vergleichbare Werte als Prognose darstellen. |
-| **4. Wetter und Warnungen** | Keine Wetter- oder Warnungsansicht. | Wetterdaten, Warnungen, Warnstufe und Warnanzahl einbinden. | Standort/PLZ bzw. Warngebiet, Opt-in, an externe Dienste übermittelte Standortdaten, Lizenz und Zeitbezug festlegen. DWD und Bright Sky getrennt prüfen; insbesondere eine fachlich vergleichbare Fallback-Semantik nachweisen. | Standortabfragen haben Datenschutzfolgen. Ein nicht vergleichbarer Fallback kann Warnungen auslassen, doppelt zählen oder die Warnstufe falsch darstellen. |
-| **5. Nachhaltigkeit** | Fossilanteil an der Erzeugung ist eine ausdrücklich gekennzeichnete Untergrenze; er ist kein Verbrauchsanteil. | CO₂-Intensität, Abhängigkeiten und EE-Anteil am Verbrauch fehlen. Der geplante Eco Score ist nicht implementiert. | Emissionsquelle und Bilanzgrenzen verifizieren; Erzeugung, Verbrauch und Importstrom nicht gleichsetzen. Für den Eco Score sind Normalisierung, Referenzgrenzen, kompatible Eingaben, fehlende Werte und Rundung zu entscheiden. Die dokumentierten Gewichte (40/25/20/15) allein definieren keinen belastbaren Score. | Nicht vergleichbare Daten können einen irreführenden Score erzeugen. Ohne vollständige Methodik und Herkunft darf kein scheinbar präziser Wert veröffentlicht werden. |
-| **6. Gasspeicher** | Nicht implementiert. | Füllstand, 24-Stunden-Änderung, Trend, Volumen, Aktualisierungszeit und Ansicht ergänzen. | GIE AGSI+-Zugang, Nutzungsrechte, Land/Einheit, Veröffentlichungsverzug und Definition des 24-Stunden-Vergleichs klären. | Abruf- und Veröffentlichungsverzug kann kurzfristige Änderungen verbergen; fehlende Vergleichspunkte dürfen nicht als Nulländerung erscheinen. |
-| **7. Energiemärkte** | Kein Brent-, WTI- oder Erdgaspreis vorgesehen in den bestehenden Entitäten. Die Roadmap schließt Handlungsempfehlungen für Energiemärkte aus. | Markttransparenzsensoren und eine passende Dashboard-Ansicht fehlen. | Dokumentierte Quelle und Lizenz sowie Preisart (Spot/Future), Kontrakt, Einheit, Währung und Aktualität für jeden Markt festlegen. | Unterschiedliche Kontrakte und Währungen sind nicht unmittelbar vergleichbar. Mehrere Datenquellen erhöhen Pflegeaufwand und können weitere API-Limits erzeugen. |
-| **8. Dashboard V2** | Sidebar-Panel, Energiezentrale, Übersicht, Strommix, Netzfrequenz, Markt und Systemstatus sind vorhanden. | Ansichten für Stromflüsse, Prognosen, Wetter, Nachhaltigkeit und Gasspeicher fehlen. Responsive Prüfung für Mobilgeräte/Tablet und vollständige Quellen-/`last_update`-Anzeige sind noch offen. | Zielversionen von Home Assistant und unterstützte Browser/Companion-Apps für die Abnahme festlegen. Die noch fehlenden Datenquellen und Methodiken müssen vor den jeweiligen Ansichten freigegeben werden. | Mehr Ansichten und Recorder-/WebSocket-Verläufe können zusätzlichen Client- und Datenbankaufwand verursachen. Die Dashboard-Abfragen erhöhen laut Implementierungsdokumentation nicht die Anbieter-Polls. |
+## Fehlende Funktionen und Voraussetzungen
 
-## Querschnittsthemen
+| Bereich | Offen |
+|---|---|
+| **Prognosen** | Wind-, Solar- und EE-Prognosen samt Ansicht fehlen. Antwortvertrag, Reihen, Einheiten, räumlicher Bezug, Prognosezeit und Rechte müssen vor der Aktivierung geprüft werden. Der Nutzer hat entschieden, für das gewünschte Zeitfenster die vorhandene günstigste 3-Stunden-**Preisanalyse** zu verwenden; sie ist weder eine EE-Prognose noch ein Haushaltsendpreis. |
+| **Wetter und Warnungen** | Wetterdaten, Warnungen, Warnstufe, Anzahl und Ansicht fehlen. Nutzerentscheidung: HA-Standortkoordinaten dürfen nach ausdrücklichem Opt-in und Hinweis an den Wetterdienst übertragen werden. Anbieter, Warngebietsbezug, Lizenz, Datenschutz und Datenvertrag sind noch zu prüfen. |
+| **Nachhaltigkeit** | CO₂-Intensität sowie fossile, Kohle- und Gasabhängigkeit am Verbrauch fehlen. Der vorhandene fossile Erzeugungsanteil ist dafür kein Ersatz. Der Eco Score bleibt auf Nutzerentscheidung bis zur fachlichen Definition ausgesetzt; Quelle, Bilanzgrenzen, Normalisierung und Umgang mit fehlenden Eingängen sind offen. |
+| **Gasspeicher** | Füllstand, Änderung zum Vortag, Trend, Speichermenge, Aktualisierungszeit und Ansicht fehlen. Für GIE AGSI+ sind Zugang, Rechte, Einheiten, Veröffentlichung und Vergleichssemantik zu prüfen. Eine spätere Token-Einrichtung muss auch nachträgliche Änderungen ermöglichen und die Registrierung erklären. |
+| **Energiemärkte** | Brent-, WTI- und Gaspreissensoren und Ansicht fehlen. Der Nutzer wünscht für Gas das europäische TTF, nicht Henry Hub. Anbieter, Lizenz, Kontrakt bzw. Preisart, Währung, Einheit und Verzug sind vor Umsetzung zu klären. |
+| **Preis-Fallback** | Ein automatischer SMARD-Fallback ist vom Nutzer gewünscht, aber noch nicht implementiert. Zuerst müssen maschineller Zugang, aktuelle Rechte für Großhandelspreise, Gebotszone und Intervallsemantik geprüft werden. Bei Quellenwechsel sind Quelle und Datenstand sichtbar zu machen; keine stillschweigende Gleichsetzung. Die auf der Roadmap aufgeführten alternativen Preis-Entity-Namen sind keine vorhandenen Aliase. |
+| **Dashboard und Herkunft** | Ansichten für Prognosen, Wetter, Nachhaltigkeit und Gasspeicher sowie eine durchgängige Anzeige von Quelle und Aktualität für alle Daten fehlen. Die Stromflussansicht ist dagegen bereits vorhanden. Für bestehende Preisanalyse-Eingaben ist der vollständige Nachweis laut README nicht in allen Fällen möglich. |
 
-1. **Datenherkunft und Eingabennachweis:** Preisanalysen besitzen bereits umfangreiche Diagnoseattribute. Vollständige Eingabenachweise sind laut README nicht für alle Fälle gegeben; die Roadmap fordert die Ausweitung von `source`, `last_update`, `data_age`, `confidence` und `valid_until` auf Analysen. Umfang, Qualitätsmetrik für `confidence` und Verhalten bei fehlenden Werten sind noch zu definieren und umzusetzen. Eine unbekannte Qualität darf nicht als belastbarer Confidence-Wert erscheinen.
-2. **Fallback- und Frischeverhalten:** Fallbacks sind derzeit nicht implementiert. Vor jeder Aktivierung sind Rechte und Semantik zu prüfen; Datenalter und Quelle müssen bei einem Wechsel sichtbar sein. Fehlende oder veraltete Werte dürfen weder als Null noch als aktuelle Messung erscheinen.
-3. **Live- und Lizenznachweis:** Die Energy-Charts-Anbindung wurde laut `docs/ENERGY_CHARTS.md` und Release Notes mit Fixtures, nicht mit einem nachgewiesenen Live-Abruf validiert. Aktuelle Antwortverträge, Lizenz-/Attributionsfelder, Serienabdeckung, Datenfrische und Anbieterlimits sind vor einem stabilen Release in einer unterstützten Home-Assistant-Umgebung zu prüfen. Für `load` akzeptiert `docs/DECISIONS.md` die dokumentierte Unsicherheit zur Bilanzdefinition; dies sollte nicht als Anbieterbestätigung missverstanden werden.
-4. **Release-Abnahme:** README meldet, dass noch kein HACS-Release veröffentlicht wurde. Offen sind die dort genannten Prüfungen von Übersetzungen, Entity-IDs/Wiederherstellung, Nutzerfeedback sowie HACS-/Home-Assistant-Releaseprüfungen. Die tatsächliche mobile Bedienbarkeit und vollständige Frontend-Prüfung sind ebenfalls nicht durch die lokalen Tests belegt.
-5. **Qualitätsziele:** Vollständige Type Hints, pytest, Ruff und mypy sind in der Roadmap als Qualitätsziele aufgeführt. Ihr jeweiliger Erfüllungsstand ist in dieser Gap-Analyse nicht als Lücke behauptet; vor Release sollte er anhand der CI-/Projektkriterien festgestellt werden.
+## Freigabe und Betriebsgrenzen
 
-## Bereits entschieden oder ausdrücklich nicht Bestandteil
+- Die Roadmap markiert Prüfungen für Energy-Charts, HA/HACS und mobile
+  Darstellung als erledigt; andere Dokumente beschreiben sie weiterhin als
+  nicht nachgewiesen. Konkrete Versionen, Ergebnisse und Quellenbelege sind
+  konsistent nachzutragen, bevor daraus eine vollständige Release-Freigabe
+  abgeleitet wird.
+- Zusätzliche Quellen erhöhen Abruflast und Wartungsaufwand. ENTSO-E verursacht
+  bei Opt-in bis zu 20 Anfragen je Fünf-Minuten-Zyklus. Dashboard-Verläufe
+  nutzen HA Recorder/WebSocket und erzeugen keine zusätzlichen Anbieter-Polls.
+- Die aktuelle Lastreihe wurde mit ausdrücklich akzeptierter Unsicherheit zur
+  Bilanzdefinition übernommen. Fehlende Daten dürfen nicht als Null, Prognose
+  oder aktuelle Messung ausgegeben werden.
+- Das Projekt gibt keine Handlungsempfehlungen für Energiemärkte und schaltet
+  keine Geräte automatisch. Das Panel ist kein Lovelace-Storage-Dashboard mit
+  nativem Editor.
 
-- Die Energy-Charts-Reihe `load` wird im bestehenden Abruf verwendet. Die Entscheidung vom 14. Dezember 2026 akzeptiert für das MVP die unvollständige Bilanzdefinition und nennt die Grenzen (bundesweite, verzögert veröffentlichte Last; keine Haushalts- oder lokale Netzlast). Eine spätere Quellenumstellung wäre eine ausdrückliche Entscheidung; automatischer Wechsel ist nicht implementiert.
-- Die Integration gibt keine Geräteempfehlungen aus und schaltet nichts automatisch. Empfehlungen und lokale Energiehinweise sind Architektur-/Konzeptthemen, keine stillschweigend zugesagten Funktionen der aktuellen MVP-Version. Handlungsempfehlungen für Energiemärkte sind laut Roadmap ausgeschlossen.
-- Das Dashboard ist ein eigenes Sidebar-Panel, kein Lovelace-Storage-Dashboard und hat keinen nativen visuellen Editor. Bestehende Lovelace-Dashboards werden nicht verändert.
-- Karten, Stammdaten-Vollimporte und eine eigene Zeitreihendatenbank sind keine aktuellen Implementierungsziele; für Erweiterungen gelten die gesonderten Entscheidungen und Grenzen in Architektur- und Dashboard-Dokumentation.
-
-## Empfohlene Reihenfolge
-
-1. **Release-Nachweise vervollständigen:** Live-/Lizenzprüfung und unterstützte HA-/HACS-Abnahme für den vorhandenen MVP-Umfang; `load`-Entscheidung als akzeptierte Einschränkung beibehalten oder bewusst neu bewerten.
-2. **Kompatibilitäts- und Quellentscheidungen treffen:** Preis-Entity-IDs sowie Rechte und Semantik möglicher Fallbacks festlegen, bevor bestehende IDs oder Quellenverhalten geändert werden.
-3. **Roadmap-Phasen einzeln freigeben:** Für jede Phase zuerst Quelle, Rechte, Datenvertrag und fachliche Kennzahlen festlegen; erst danach Adapter, Sensoren, Tests und Dashboardansicht umsetzen.
-4. **Querschnittliche Metadaten und responsive Abnahme vervollständigen:** Bestehende Sensoren/Analysen konsistent behandeln, ohne unnötige zusätzliche Netzwerkabrufe oder große Recorder-Attribute einzuführen.
-
-Neue Quellen können gemeinsame IP-Rate-Limits, Aktualisierungszeiten und Speicher-/Recorder-Aufwand beeinflussen. Diese Betriebsfolgen sind pro Phase anhand der tatsächlichen Anbietergrenzen zu bewerten; die fünfminütige Coordinator-Aktualisierung ist keine Zusage gleich frischer Quelldaten.
+Details: [Roadmap](ROADMAP.md), [Energy-Charts](docs/ENERGY_CHARTS.md),
+[ENTSO-E](docs/ENTSOE_PHYSICAL_FLOWS.md),
+[Projektentscheidungen](docs/DECISIONS.md) und
+[Dashboard-Implementierung](docs/DASHBOARD_IMPLEMENTATION.md).

@@ -169,6 +169,8 @@ class GenerationData:
     load_error: str | None
     renewable_share_generation: tuple[DataPoint, ...]
     renewable_share_error: str | None
+    renewable_share_load: tuple[DataPoint, ...] = ()
+    renewable_share_load_error: str | None = None
 
     @classmethod
     def from_response(
@@ -246,6 +248,27 @@ class GenerationData:
             except EnergyChartsResponseError as err:
                 share = ()
                 share_error = str(err)
+        load_share: tuple[DataPoint, ...] = ()
+        load_share_error: str | None = None
+        load_share_id = "renewable_share_of_load"
+        try:
+            if load_share_id not in series_ids:
+                raise EnergyChartsResponseError(
+                    endpoint, f"series.{load_share_id}", "missing"
+                )
+            _validate_series_units(envelope, (load_share_id,), endpoint, "%")
+            load_share = _points_for_series(records, load_share_id, endpoint)
+            if not load_share:
+                raise EnergyChartsResponseError(
+                    endpoint, f"series.{load_share_id}", "no values"
+                )
+            if any(point.value < 0 for point in load_share):
+                raise EnergyChartsResponseError(
+                    endpoint, f"series.{load_share_id}", "negative percentage"
+                )
+        except EnergyChartsResponseError as err:
+            load_share = ()
+            load_share_error = str(err)
         return cls(
             country=country,
             unit=unit,
@@ -258,6 +281,8 @@ class GenerationData:
             load_error=load_error,
             renewable_share_generation=share,
             renewable_share_error=share_error,
+            renewable_share_load=load_share,
+            renewable_share_load_error=load_share_error,
         )
 
 

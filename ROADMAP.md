@@ -13,9 +13,9 @@ für Energiemärkte sind Handlungsempfehlungen ausdrücklich ausgeschlossen.
 |---|---|---|
 | 1 Markt und Preise | Günstigste und teuerste Stunde, günstigste 3 h, negativer Preis und aktueller Preisrang. Energy-Charts, SMARD als Fallback. | Preisanalyse und Marktansicht vorhanden, aber mit [abweichenden Entity-IDs und Semantik](README.md#analyse-sensoren-preisanalyse). Metadaten teilweise ergänzt; SMARD-Fallback, dessen Preisrechte und Quellwechsel fehlen. |
 | 2 Stromflüsse Europa | Import, Export, Nettoimport, Nettoexport, Importabhängigkeit. ENTSO-E A11, nur physikalische Flüsse; kein Fallback. | Adapter, Opt-in mit Token, angeforderte Ländersensoren und Dashboard-Ansicht sind implementiert. Noch offen: Live-Vertrag, tatsächliche Einheiten/Abdeckung/Verzug sowie A11-Rechte und Attribution verifizieren; Details in [ENTSO-E-Flussdokumentation](docs/ENTSOE_PHYSICAL_FLOWS.md). |
-| 3 EE-Prognosen | Wind-, Solar- und EE-Prognose sowie bestes grünes Zeitfenster. Energy-Charts Forecast; kein Fallback. | Offen. Prognosereihen, Veröffentlichung, Einheiten, Fensterlänge und Optimierungskriterium prüfen und festlegen; keine Ist-Werte als Prognose ausgeben. |
-| 4 Wetter und Warnungen | Wetterdaten, Warnungen, Warnstufe und Anzahl. DWD, Bright Sky als Fallback. | Offen. Standort, Warngebiet, Zeitbezug, Lizenz, Datenschutz und vergleichbare Warnsemantik der Fallback-Quelle klären. |
-| 5 Nachhaltigkeit | CO₂-Intensität, Eco Score, fossile, Kohle- und Gasabhängigkeit sowie EE-Anteil am Verbrauch. | Offen. Quelle und Bilanzgrenzen für Emissionen und Verbrauch verifizieren; Importstrom nicht mit deutscher Erzeugung gleichsetzen. Die bisherige fossile Erzeugungs-Untergrenze ist kein Verbrauchsanteil. |
+| 3 EE-Prognosen | Wind-, Solar- und EE-Prognose. Energy-Charts Forecast; kein Fallback. | Prognosen offen. Nutzerentscheidung: Das gewünschte Zeitfenster ist das bereits vorhandene günstigste 3-Stunden-Preisfenster, kein als „grün“ bezeichnetes Fenster. Prognosereihen, Veröffentlichung und Einheiten prüfen; keine Ist-Werte als Prognose ausgeben. |
+| 4 Wetter und Warnungen | Wetterdaten, Warnungen, Warnstufe und Anzahl. DWD, Bright Sky als Fallback. | Offen. Nutzerentscheidung: HA-Standortkoordinaten dürfen nach Opt-in und Hinweis übertragen werden. Warngebiet, Zeitbezug, Lizenz und vergleichbare Warnsemantik der Fallback-Quelle klären. |
+| 5 Nachhaltigkeit | CO₂-Intensität, Eco Score, fossile, Kohle- und Gasabhängigkeit sowie EE-Anteil am Verbrauch. | `renewables_share_load` zeigt die Energy-Charts-Anbieterreihe zur Last mit dokumentierten Bilanzgrenzen; weitere Kennzahlen sind offen. Eco Score auf Nutzerentscheidung bis zur fachlichen Definition ausgesetzt. Importstrom nicht mit deutscher Erzeugung gleichsetzen; die fossile Erzeugungs-Untergrenze ist kein Verbrauchsanteil. |
 | 6 Gasspeicher | Füllstand, 24-h-Änderung, Trend, Volumen, Aktualisierungszeit und Dashboard-Ansicht. GIE AGSI+; kein Fallback. | Offen. API-Zugang, Lizenz, Land/Einheit, Veröffentlichungsverzug und Definition des 24-h-Vergleichs prüfen. |
 | 7 Energiemärkte | Brent, WTI und Natural Gas als Markttransparenz ohne Handlungsempfehlungen. | Offen. Dokumentierte Datenquelle, Lizenz, Preisart, Kontrakt, Einheit, Währung und Aktualität sind noch festzulegen. |
 | 8 Dashboard V2 | Übersicht, Strommix, Netzfrequenz, Markt, Stromflüsse, Prognosen, Wetter, Nachhaltigkeit, Gasspeicher, Systemstatus. | Die ersten vier Ansichten und Systemstatus existieren; weitere Ansichten und mobile Prüfung fehlen. Quelle und `last_update` für alle Sensoren und responsive Diagramme sind noch nicht vollständig umgesetzt. |
@@ -43,6 +43,12 @@ Entity-Typen vor der Implementierung festzulegen.
   und `negative_price_window` sind Zielnamen, keine bereits verfügbaren
   Alias-Entitäten. Das negative Fenster ist derzeit ein Binary Sensor.
   Migration oder Alias-Verhalten muss vor Einführung geklärt werden.
+- Der Nutzer wünscht einen automatischen SMARD-Preisfallback. Dessen
+  Implementierung bleibt bis zur Prüfung von Zugriff, Preisrechten,
+  Gebotszone und vergleichbarer Intervallsemantik ausgesetzt.
+- `renewable_load_share` ist ein Zielname; implementiert ist
+  `sensor.stromnetz_live_renewables_share_load`. Der Wert stammt direkt vom
+  Anbieter und ist kein berechneter Anteil am Haushaltsverbrauch.
 - Der gewünschte Eco Score gewichtet CO₂-Intensität mit 40 %, EE-Anteil am
   Verbrauch mit 25 %, fossilen Anteil mit 20 % und Importabhängigkeit mit
   15 %. Daraus allein folgt noch kein Score: Normalisierung, Referenzgrenzen,

@@ -89,6 +89,13 @@ async def async_get_config_entry_diagnostics(
             and coordinator.data.generation is not None
             else None
         ),
+        "renewable_share_load_error": (
+            coordinator.data.generation.renewable_share_load_error
+            if coordinator is not None
+            and coordinator.data is not None
+            and coordinator.data.generation is not None
+            else None
+        ),
         "physical_flows": (
             {
                 "source": coordinator.data.flows.source.attribution,
