@@ -463,7 +463,7 @@ async def test_recorder_compiles_measurements_including_negative_price(
             result["sensor.stromnetz_live_day_ahead_price_next_interval"]["stat"][
                 "mean"
             ]
-            == -3.4
+            == pytest.approx(-3.4)
         )
         assert "sensor.stromnetz_live_price_status" not in result
         assert "sensor.stromnetz_live_price_last_success" not in result
