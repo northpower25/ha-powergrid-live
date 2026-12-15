@@ -6,6 +6,15 @@ die [Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration)
 [Entitätenmodell](ENTITY_MODEL.md). Bei Widersprüchen ersetzen die
 Entscheidungen vom 15. Dezember ältere Planungsannahmen.
 
+Die Quellenrecherche und die daraus folgenden Gates sind jetzt getrennt
+dokumentiert: [Prognosen](REPORT_FORECASTS.md),
+[Wetter](REPORT_WEATHER.md), [Gasspeicher](REPORT_GAS_STORAGE.md),
+[Energiemärkte](REPORT_ENERGY_MARKETS.md), [SMARD](REPORT_SMARD.md),
+[offene Entscheidungen](FEATURE_GAP_DECISIONS.md) und
+[Implementierungs-Backlog](IMPLEMENTATION_BACKLOG.md). Direkte Live-
+Antworten waren in dieser Umgebung wegen DNS-Ausfällen nicht abrufbar;
+indexierte Anbieterunterlagen sind kein Live- oder Rechtsnachweis.
+
 ## Status und nächste Phasen
 
 | Phase | Stand | Fehlende Umsetzung und Freigabe |
