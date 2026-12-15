@@ -9,6 +9,9 @@ numerische Statistik für sie wäre fachlich falsch. Die zusätzlich für das
 Dashboard bereitgestellte Coordinator-Diagnose ist ebenfalls ein Textsensor.
 Das Prüfergebnis betrifft die unten vorgeschlagenen Entity-IDs; Home Assistant
 kann IDs bei Konflikten oder nach Umbenennung ändern.
+Die Tabelle beschreibt den MVP-Stand; die zusätzlichen Mix-Sensoren und ihre
+Statistikeigenschaften sind in [Historie und Langzeitstatistik](HISTORY_AND_STATISTICS.md)
+aufgeführt.
 
 | Entity-ID (`sensor.stromnetz_live_…`) | state_class | device_class | unit_of_measurement | Recorder¹ | Langzeitstatistik² |
 |---|---|---|---|---|---|

@@ -34,8 +34,8 @@ LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=7"
-DASHBOARD_VERSION = 7
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=8"
+DASHBOARD_VERSION = 8
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
@@ -132,15 +132,14 @@ def dashboard_config(
             "title": "Energiezentrale",
             "path": "energy-center",
             "icon": "mdi:lightning-bolt",
-            "cards": [card("energy_center")],
-        },
-        {
-            "title": "Übersicht",
-            "path": "overview",
-            "icon": "mdi:view-dashboard",
             "cards": [
-                card("overview"),
-                _history(ids, ["load", "generation_total"], 24),
+                card("energy_center"),
+                _history(
+                    ids,
+                    ["load", "generation_total"]
+                    + (["import_total", "export_total"] if include_flows else []),
+                    24,
+                ),
             ],
         },
         {
@@ -192,7 +191,7 @@ def dashboard_config(
     ]
     if include_flows:
         views.insert(
-            5,
+            4,
             {
                 "title": "Stromflüsse",
                 "path": "flows",

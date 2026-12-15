@@ -20,9 +20,8 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 
 | View | Inhalt |
 |---|---|
-| Energiezentrale | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, experimentelle Ampel und Index, Quellenstatus, Datenalter und Abrufzeiten |
-| Übersicht | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, Quellen-/Coordinator-Status, Last-/Erzeugungsverlauf 24 h |
-| Strommix | Erzeugungsanteile, CO₂-Intensität klassifizierter öffentlicher Erzeugung ohne Importe und separat der veröffentlichte sowie berechnete EE-Anteil an der Last mit Differenz; Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
+| Energiezentrale | Frequenz, Abweichung, Last, Erzeugung, EE-Anteil, beide Preise, experimentelle Ampel und Index, Quellenstatus, Datenalter und Abrufzeiten; 24-h-Verlauf von Last und Erzeugung sowie optional Gesamtimport und Gesamtexport |
+| Strommix | Leistung links und Erzeugungsanteil rechts, gruppiert nach Erneuerbaren, eindeutig fossiler und weiterer Erzeugung; CO₂-Intensität und getrennte EE-Lastanteile; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
 | Netzfrequenz | Wert, Sollwert 50 Hz, Abweichung, Orientierung und 30-min-/24-h-Verlauf; Messort Freiburg |
 | Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Analysekacheln (günstigste Stunde/3 Stunden, teuerste Stunde, Preis-Rang, Tagesmin/-max) und Hinweis auf negatives Preisfenster, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
 | Stromflüsse (nur mit ENTSO-E-Opt-in) | physikalischer Gesamtimport/-export, Nettofluss, Importabhängigkeit, angeforderte Nachbarländer, 24-h-Historie, Quelle/Messzeit/Abrufzeit |
@@ -35,6 +34,13 @@ Sie sind **keine** Schutzfunktion oder Bewertung der bundesweiten Netzsicherheit
 Wind und Solar sind Teil des EE-Anteils und dürfen nicht mit diesem addiert
 werden. Fossil ist als Untergrenze gekennzeichnet und umfasst nur eindeutig
 fossile Kategorien; siehe [Fossilklassifikation](FOSSIL_CLASSIFICATION.md).
+Kernkraft ist nicht fossil und steht wie Pumpspeicher, Abfall und Sonstige
+separat. Fehlt eine Reihe, bleibt ihr Wert nicht verfügbar; das Fehlen von
+Kernkraft wird nicht als null interpretiert. Der erneuerbare MW-Gesamtwert
+entspricht Gesamterzeugung × EE-Erzeugungsanteil des Anbieters; durch eine
+gerundete Anbieterquote ist er nur eine Näherung. Ist die Quote nicht
+zeitgleich verfügbar, wird wie beim Anteil nur bei eindeutig zuordenbaren
+Reihen summiert. Fehlende oder unvollständige Eingangsdaten bleiben unbekannt.
 Der EE-Anteil an der Last ist eine getrennte Anbieterkennzahl und keine
 Aussage über den Haushaltsstrommix; seine Bilanzgrenzen sind nicht vollständig
 belegt. Die Kennzahl kann über 100 % liegen.
@@ -70,6 +76,8 @@ Vollständige Summen benötigen
 alle Nachbargebiete im selben Intervall; fehlende Werte werden nicht als Null
 ersetzt. API-Vertrag, Gebietskennungen und noch offene Freigaben sind in der
 [ENTSO-E-Flussdokumentation](ENTSOE_PHYSICAL_FLOWS.md) beschrieben.
+Nur bei aktiviertem ENTSO-E-Adapter enthält auch das Diagramm der
+Energiezentrale die beiden Bruttosummen; sie sind keine Nettoflüsse.
 
 Der Preisplaner berechnet aus einem vollständigen lokalen Kalendertag
 an jedem Preisintervall beginnende, vollständig zusammenhängende Zeitfenster. Er zeigt die
