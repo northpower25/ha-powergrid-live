@@ -33,7 +33,8 @@ async def websocket_prices(
     if (
         entry is None
         or entry.domain != DOMAIN
-        or entry.state not in (
+        or entry.state
+        not in (
             ConfigEntryState.LOADED,
             ConfigEntryState.SETUP_IN_PROGRESS,
         )

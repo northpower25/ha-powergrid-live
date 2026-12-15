@@ -23,6 +23,7 @@ from .sensor import (
     CARBON_INTENSITY_KEY,
     EXPERIMENTAL_NAMES,
     FLOW_SENSOR_NAMES,
+    FORECAST_SENSOR_NAMES,
     MIX_NAMES,
     RENEWABLE_LOAD_ANALYSIS_NAMES,
     SENSOR_NAMES,
@@ -34,11 +35,11 @@ URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
 MODULE_URL = f"{PANEL_ASSET_PATH}?v=7"
-DASHBOARD_VERSION = 6
+DASHBOARD_VERSION = 7
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
-SOURCES = ("frequency", "generation", "load", "price")
+SOURCES = ("frequency", "generation", "load", "price", "forecast")
 DIAGNOSTICS = (
     *(f"{source}_{kind}" for source in SOURCES for kind in ("status", "last_success")),
     "coordinator_status",
@@ -63,6 +64,7 @@ def _entity_ids(
         *PENDING_VALUES,
         *(f"{source}_status" for source in PENDING_SOURCES),
         *EXPERIMENTAL_NAMES,
+        *FORECAST_SENSOR_NAMES,
         *MIX_NAMES,
         *DIAGNOSTICS,
         *(("flows_status", "flows_last_success") if include_flows else ()),
@@ -223,23 +225,39 @@ def dashboard_config(
         )
     for title, path, icon, keys in (
         (
-            "Prognosen", "forecasts", "mdi:weather-partly-cloudy",
+            "Prognosen",
+            "forecasts",
+            "mdi:weather-partly-cloudy",
             (
-                "forecast_status", "forecast_wind_onshore", "forecast_wind_offshore",
-                "forecast_solar", "forecast_renewables_share_load", "best_green_window",
+                "forecast_status",
+                "forecast_generation_wind",
+                "forecast_generation_solar",
+                "forecast_load",
+                "forecast_renewables_share",
+                "forecast_valid_at",
+                "best_green_window",
             ),
         ),
         (
-            "Wetter", "weather", "mdi:weather-cloudy",
+            "Wetter",
+            "weather",
+            "mdi:weather-cloudy",
             (
-                "global_weather_status", "energy_weather_state", "energy_weather_score",
-                "local_weather_status", "local_weather_temperature",
-                "local_weather_wind", "local_weather_cloud_cover",
-                "local_weather_warning_level",
+                "local_weather_status",
+                "local_weather_temperature",
+                "local_weather_precipitation",
+                "local_weather_wind_speed",
+                "local_weather_wind_direction",
+                "local_weather_cloud_cover",
+                "local_weather_condition",
+                "local_weather_warning_count",
+                "local_weather_highest_warning_level",
             ),
         ),
         (
-            "Gasspeicher", "gas-storage", "mdi:gas-cylinder",
+            "Gasspeicher",
+            "gas-storage",
+            "mdi:gas-cylinder",
             ("agsi_status", "gas_storage_fill_level", "gas_storage_volume"),
         ),
     ):
@@ -257,6 +275,56 @@ def dashboard_config(
                 ],
             }
         )
+    views.append(
+        {
+            "title": "Global Energy Weather",
+            "path": "energy-weather",
+            "icon": "mdi:weather-lightning-rainy",
+            "cards": [
+                {
+                    "type": "entities",
+                    "title": "Energy Weather Context",
+                    "entities": [
+                        ids["global_weather_status"],
+                        ids["energy_weather_state"],
+                        ids["energy_weather_score"],
+                        ids["active_energy_weather_events"],
+                    ],
+                },
+                _history(
+                    ids,
+                    ["forecast_generation_wind", "forecast_generation_solar"],
+                    24,
+                ),
+            ],
+        }
+    )
+    sustainability_keys = [
+        CARBON_INTENSITY_KEY,
+        "calculated_renewables_share_load",
+        "renewables_share_load_delta",
+    ]
+    if include_flows:
+        sustainability_keys.append("import_dependency")
+    views.append(
+        {
+            "title": "Nachhaltigkeit",
+            "path": "sustainability",
+            "icon": "mdi:leaf",
+            "cards": [
+                {
+                    "type": "entities",
+                    "title": "Nachhaltigkeitskennzahlen",
+                    "entities": [ids[key] for key in sustainability_keys],
+                },
+                _history(
+                    ids,
+                    ["carbon_intensity", "calculated_renewables_share_load"],
+                    24,
+                ),
+            ],
+        }
+    )
     return {"title": "Stromnetz Live", "views": views}
 
 
@@ -327,7 +395,7 @@ async def async_setup_dashboard(
     """Create or migrate the integration-owned panel."""
     store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
     saved = await store.async_load()
-    include_flows = entry.runtime_data.entsoe_client is not None
+    include_flows = entry.runtime_data.flow_source is not None
     config = dashboard_config(
         _entity_ids(hass, entry.entry_id, include_flows),
         entry.entry_id,

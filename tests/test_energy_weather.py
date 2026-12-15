@@ -58,35 +58,43 @@ def test_dark_doldrum_requires_six_contiguous_hours() -> None:
 def test_warning_priority_and_unknown_warning_coverage() -> None:
     forecast = _forecast(20, 5, 20, 1)
     assert _calculate(forecast, None) is None
-    flood = _calculate(forecast, (WeatherWarning(3, "water", "DE-BY"),))
+    flood = _calculate(forecast, (WeatherWarning(3, "Flood", "DE-BY"),))
     assert flood is not None and flood.state == "flood_risk"
     wind = _calculate(
         forecast,
-        tuple(WeatherWarning(2, "wind", r) for r in ("DE-BY", "DE-NI", "DE-SH")),
+        tuple(WeatherWarning(2, "Storm", r) for r in ("DE-BY", "DE-NI", "DE-SH")),
     )
     assert wind is not None and wind.state == "storm_risk"
     multiple = _calculate(
         forecast,
-        (WeatherWarning(3, "wind", "DE-BY"), WeatherWarning(3, "ice", "DE-BY")),
+        (
+            WeatherWarning(3, "Storm Gusts", "DE-BY"),
+            WeatherWarning(3, "Ice", "DE-BY"),
+        ),
     )
     assert multiple is not None and multiple.state == "multi_event"
-    result = _calculate(forecast, (WeatherWarning(2, "wind", None),))
+    result = _calculate(forecast, (WeatherWarning(2, "Storm", None),))
     assert result is not None and result.state is None
     with pytest.raises(ValueError):
-        _calculate(forecast, (WeatherWarning(5, "wind", "DE-SH"),))
+        _calculate(forecast, (WeatherWarning(5, "Storm", "DE-SH"),))
 
 
 def test_water_regions_snow_ice_and_unrelated_warnings() -> None:
     forecast = _forecast(30, 20, 50, 1)
-    water = tuple(WeatherWarning(2, "water", str(i)) for i in range(5))
+    water = tuple(WeatherWarning(2, "Heavy Rain", str(i)) for i in range(5))
     result = _calculate(forecast, water)
     assert result is not None and result.state == "flood_risk"
-    result = _calculate(forecast, (WeatherWarning(3, "snow", None),))
+    result = _calculate(forecast, (WeatherWarning(3, "Heavy Snow", None),))
     assert result is not None and result.state == "snow_risk"
-    result = _calculate(forecast, (WeatherWarning(3, "ice", None),))
+    result = _calculate(forecast, (WeatherWarning(3, "Freezing Rain", None),))
     assert result is not None and result.state == "ice_risk"
-    result = _calculate(forecast, (WeatherWarning(3, "other", None),))
-    assert result is not None and result.state == "normal" and result.risk_score == 25
+    result = _calculate(forecast, (WeatherWarning(3, "Heat", None),))
+    assert (
+        result is not None
+        and result.state is None
+        and result.risk_score == 25
+        and result.diagnostic_reason == "unclassified_warning_event"
+    )
 
 
 def test_low_solar_state_is_not_reported_at_night() -> None:

@@ -5,6 +5,12 @@ Implementierungsstand. Bei widersprüchlichen Planungen gelten die
 [aktuellen Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration);
 den Stand der Funktionen zeigt die [Feature-Gap-Analyse](feature_gap_analyse.md).
 
+Die aktuelle fixturebasierte Weiterentwicklung (Forecasts, CBPF-Flüsse,
+Bright-Sky-Lokalwetter und Grid Stress v2) erweitert diese historische
+Releaseplanung, ohne eine Live- oder Rechtsprüfung zu behaupten. Siehe
+[Implementierungs-Backlog](IMPLEMENTATION_BACKLOG.md) und
+[Migrationshinweise](docs/MIGRATION_NOTES.md). AGSI+ und SMARD bleiben aus.
+
 ## Entscheidung
 
 **v0.1** ist ein installierbares, über HACS nutzbares erstes Release für Deutschland mit **Energy-Charts als einziger Datenquelle**: Netzfrequenz und Abweichung, Erzeugungsanteile für EE, Wind, Solar und fossil, Erzeugung und Last sowie aktueller und nächster Day-Ahead-Börsenpreis. Eine minimale Einrichtung, Quellenzustand und Diagnose gehören wegen Bedienbarkeit und Fehlertransparenz dazu. Die vollständige Liste verbindlicher Entitäten steht unten. Die Frequenz ist ein Messwert an einem Messort, der Preis kein Haushaltsstrompreis.

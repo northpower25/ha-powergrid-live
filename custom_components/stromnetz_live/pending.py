@@ -7,42 +7,45 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
-    UnitOfPower,
     UnitOfTemperature,
 )
 
 PENDING_VALUES: dict[str, tuple[str, str, str | None]] = {
-    "forecast_wind_onshore": (
-        "Windprognose Onshore",
-        "forecast",
-        UnitOfPower.MEGA_WATT,
-    ),
-    "forecast_wind_offshore": (
-        "Windprognose Offshore",
-        "forecast",
-        UnitOfPower.MEGA_WATT,
-    ),
-    "forecast_solar": ("Solarprognose", "forecast", UnitOfPower.MEGA_WATT),
-    "forecast_renewables_share_load": (
-        "EE-Lastanteil Prognose",
-        "forecast",
-        PERCENTAGE,
-    ),
-    "best_green_window": ("Bestes grünes Zeitfenster", "forecast", None),
     "energy_weather_state": ("Energy Weather Zustand", "global_weather", None),
     "energy_weather_score": ("Energy Weather Score", "global_weather", None),
+    "active_energy_weather_events": (
+        "Aktive Energy Weather Ereignisse",
+        "global_weather",
+        None,
+    ),
     "local_weather_temperature": (
         "Lokale Temperatur",
         "local_weather",
         UnitOfTemperature.CELSIUS,
     ),
-    "local_weather_wind": ("Lokaler Wind", "local_weather", "km/h"),
+    "local_weather_precipitation": (
+        "Lokaler Niederschlag",
+        "local_weather",
+        "mm",
+    ),
+    "local_weather_wind_speed": ("Lokale Windgeschwindigkeit", "local_weather", "km/h"),
+    "local_weather_wind_direction": (
+        "Lokale Windrichtung",
+        "local_weather",
+        "°",
+    ),
     "local_weather_cloud_cover": ("Lokale Bewölkung", "local_weather", PERCENTAGE),
-    "local_weather_warning_level": ("Lokale Warnstufe", "local_weather", None),
+    "local_weather_condition": ("Lokale Wetterlage", "local_weather", None),
+    "local_weather_warning_count": ("Lokale Warnungszahl", "local_weather", None),
+    "local_weather_highest_warning_level": (
+        "Höchste lokale Warnstufe",
+        "local_weather",
+        None,
+    ),
     "gas_storage_fill_level": ("Gasspeicher Füllstand", "agsi", PERCENTAGE),
     "gas_storage_volume": ("Gasspeicher Füllmenge", "agsi", None),
 }
-PENDING_SOURCES = ("forecast", "global_weather", "local_weather", "agsi", "smard")
+PENDING_SOURCES = ("global_weather", "local_weather", "agsi", "smard")
 SOURCES = {
     "forecast": "Energy-Charts.info",
     "global_weather": "DWD",
@@ -53,6 +56,11 @@ SOURCES = {
 
 
 def _status(source: str, options: Mapping[str, Any]) -> str:
+    country = options.get("country", "DE")
+    if source == "global_weather" and country != "DE":
+        return "country_not_supported"
+    if source == "forecast" and country not in {"DE", "AT", "CH"}:
+        return "country_not_supported"
     if source in ("global_weather", "local_weather"):
         if not options.get(f"{source}_enabled", False):
             return "not_configured"
@@ -108,6 +116,11 @@ class PendingValueSensor(SensorEntity):
             ),
             "area": None,
             "status": self._pending_status,
+            "diagnostic_reason": (
+                "country_not_supported"
+                if self._pending_status == "country_not_supported"
+                else None
+            ),
         }
         if self.key.startswith("energy_weather"):
             attributes.update(

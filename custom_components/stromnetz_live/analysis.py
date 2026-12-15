@@ -154,9 +154,7 @@ def analyze_prices(price: PriceData, now: datetime, zone: tzinfo) -> PriceAnalys
     now = now.astimezone(UTC)
     interval = timedelta(minutes=price.interval_minutes)
     points = {
-        p.timestamp.astimezone(UTC): p.value
-        for p in price.points
-        if isfinite(p.value)
+        p.timestamp.astimezone(UTC): p.value for p in price.points if isfinite(p.value)
     }
     values: dict[str, Any] = {}
     valid: dict[str, datetime] = {}

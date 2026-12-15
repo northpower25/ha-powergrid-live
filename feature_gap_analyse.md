@@ -23,14 +23,14 @@ Vorbereitungs-Entities sind keine funktionierenden Datenadapter.
 
 | Phase | Stand | Fehlende Umsetzung und Freigabe |
 |---|---|---|
-| A Foundation/Release | Abgestufte Confidence für neue EE-Analysewerte implementiert; Source-Recherche in [SOURCES.md](SOURCES.md#quellenprüfung-für-die-neuen-phasen). | Vollständige Quellenprüfung, echte HA-/HACS- und Live-Abnahmen. Keine neuen Aliase, keine Änderung bestehender Preis-Entities, kein automatischer Quellenwechsel. |
-| B Stromflüsse | ENTSO-E optional vorhanden; Bestandseinstellungen bleiben erhalten. Isolierte Berechnung für vollständige physikalische Flüsse vorbereitet. | Energy-Charts `/v2/cbpf`-Adapter, explizite Quellenwahl und Migration fehlen; Datenvertrag, Gebiete, Einheiten, Lizenz und Live-Antwort prüfen. |
-| C Prognosen | Fensterberechnung und inaktive Entities vorbereitet; keine Datenquelle angeschlossen. | Energy-Charts-Forecast-Adapter, Prognoseabfragen, Einbindung, Datenvertrag und Substitution prüfen; keine Ableitung aus Istwerten. |
-| D Nachhaltigkeit | Anbieter-Lastquote bleibt unverändert. Separate berechnete Lastquote, Differenz und CO₂-Intensität klassifizierter öffentlicher Erzeugung implementiert. | CO₂-Bilanzgrenzen und Datenvertrag live prüfen, Importmix ergänzen; fossile Abhängigkeit und Importabhängigkeit, dann Eco Score. Verbrauch und deutsche Erzeugung nicht gleichsetzen. |
-| E Wetter | Berechnungsmodell für Energy Weather, getrennte Vormerk-Opt-ins sowie inaktive Entities und Dashboardansicht vorbereitet. | DWD/Bright-Sky-Adapter, lokales Wetter, Warnereignis-Zuordnung, Kapazitäts-/Forecastdaten und Integration fehlen; keine Anfrage und keine Wetterwerte. |
-| F Grid Stress Index | Bisheriges experimentelles Modell ist weiter aktiv; neue Formel isoliert implementiert. | Bestehende Entität erst nach Einbindung synchroner Pflichtdaten, Optionen-/Recorder-Migration und entsprechender Kennzeichnung umstellen. |
-| G Gasspeicher | Inaktives Adapterskelett, Vorbereitungs-Entities, Dashboard und optionale Schlüsselverwaltung vorhanden. | AGSI+-Live-Anbindung, Gastag, Einheiten, Lizenz und API-Antwort prüfen. Keine AGSI+-Abrufe. |
-| H Energiemärkte | Nicht implementiert. | Brent, WTI und europäisches TTF; Quelle, konkrete Kontrakte, Tarif, Rechte, Einheit, Währung und Zeitbezug bestimmen. Keine Empfehlungen. |
+| A Foundation/Release | Confidence-/Herkunftsattribute, Quellenwahl, Diagnose und Ansichten ergänzt. | Live-Datenverträge, Lizenzen und HA-/HACS-Abnahme bleiben offen. Bestehende Preis-IDs bleiben unverändert; keine Alias-Entities oder automatischen Quellenwechsel. |
+| B Stromflüsse | Energy-Charts-CBPF und bestehende optionale ENTSO-E-Quelle sind technisch auswählbar; nur physikalische Flüsse. | CBPF-Reihen, Grenzabdeckung, Vorzeichen, Einheit, Lizenz und Live-Verfügbarkeit nicht verifiziert. Vollständige synchronisierte Borders nötig; sonst keine Summen oder Import Dependency. |
+| C Prognosen | Forecast-Parser, Abrufe, Entities und Best Green Window sind angeschlossen; keine Istwert-Ableitung. | Fixture-Vertrag vorhanden, reale Antwort, Substitutionssemantik, Auflösung, Horizonte, Lizenz und Ratelimit nicht live bestätigt. |
+| D Nachhaltigkeit | Anbieter-Lastquote unverändert; berechnete Lastquote und klassifizierte Erzeugungs-CO₂-Intensität aktiv. Import Dependency kann bei Flussdaten berechnet werden. | Fossil Dependency und Eco Score fehlen; Grid-Stress- und Forecastdaten bleiben von frischen, vollständigen Eingängen abhängig. Verbrauchs- und Erzeugungsmix nicht gleichsetzen. |
+| E Wetter | Opt-in-Bright-Sky-Client und lokale Wetter-Entities vorhanden; fehlende Felder/alte Werte bleiben unbekannt. | Live-Vertrag, Lizenz, Limits und Warnstufenformat offen. DWD-direkt und globaler Energy-Weather-Warnungsadapter fehlen; Bright Sky ist kein automatischer Fallback. |
+| F Grid Stress Index | v2 ist an bestehende Entity-ID und verfügbare Datenquellen angeschlossen; Deutschland-Referenzlast 75 GW. | Live-Validierung der Eingangsreihen/Zeiten offen. Recorder-Werte vor Modellwechsel sind semantisch nicht vergleichbar. |
+| G Gasspeicher | Keine Produktivaktivierung. AGSI+-Key-Feld bleibt optional und wirkungslos; Vorbereitungs-Entities/Dashboard zeigen Status. | API, Authentifizierung, Rechte, Gastag und Live-Antwort offen. Kein Abruf. |
+| H Energiemärkte | Nicht implementiert. | Brent, WTI und TTF Front Month benötigen verifizierte Quelle, Kontrakt, Rechte, Einheit, Währung und Zeitbezug. Keine Empfehlungen. |
 
 ## Anforderungen je Phase
 
@@ -84,3 +84,11 @@ Speicher benötigen.
   wegen DNS-Problemen nicht unmittelbar geprüft. Die Roadmap enthält ältere
   Abnahmehäkchen ohne vollständige Nachweise; sie sind vor einer stabilen
   Freigabe anhand konkreter Versionen und Ergebnisse zu vervollständigen.
+- Forecast-Abfragen gehen aktuell über vier Energy-Charts-Requests. Die
+  endpoint-spezifische Drosselung kann den ersten Coordinator-Refresh
+  verlängern; dies ist eine bekannte Latenz, kein Fallback auf Istwerte.
+- Lokales Wetter überträgt Koordinaten an Bright Sky nur nach Opt-in.
+  `highest_warning_level` bleibt unbekannt, wenn Bright Sky keine explizite
+  DWD-Stufe 1–4 liefert. Die feste Wind-/Solar-Kapazität ist lediglich im
+  Energy-Weather-Modell hinterlegt; mangels globalem Warnungs-/Forecast-
+  Adapter wird daraus noch kein produktiver Energy-Weather-Sensor berechnet.

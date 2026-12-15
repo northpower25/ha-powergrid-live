@@ -121,3 +121,22 @@ Abrufzeit, Alter und Nichtverfügbarkeit sichtbar unterscheiden.
 - [Bright Sky OpenAPI](https://api.brightsky.dev/openapi.json)
 - [DWD MOSMIX / aktuelle Stationsdaten / CAP-Verzeichnisse](https://opendata.dwd.de/)
 - Ergänzende Produktübersicht, nicht DWD-Vertrag: [wetterdienst DWD-Provider-Dokumentation](https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/index.html)
+
+## Technischer Umsetzungsstand
+
+Bright Sky ist für lokales Wetter nach explizitem Opt-in und expliziter
+Quellenauswahl fixturebasiert angeschlossen. Der Adapter liest aktuelle
+Beobachtungen und Alerts aus `/current_weather` und `/alerts`; Koordinaten
+aus der HA-Konfiguration werden bei dieser Option an Bright Sky gesendet.
+Temperatur, Niederschlag, Wind, Windrichtung, Bewölkung, Condition,
+Warnungszahl und eine ausdrücklich gelieferte Warnstufe werden ausgegeben.
+Fehlende Felder bleiben unbekannt, Beobachtungen über 90 Minuten oder in der
+Zukunft werden nicht als aktuell ausgegeben. Ein Severity-Text wird nicht
+auf eine DWD-Stufe umgedeutet; Solarstrahlung wird nicht geschätzt.
+
+Dieser Implementierungsstand ist kein Live-, Lizenz- oder
+Warnungssemantiknachweis. DWD-direkte Abfragen, landesweite Warnungen und
+produktives Global Energy Weather besitzen weiterhin keinen aktiven Adapter.
+Wird DWD direkt gewählt, erfolgen derzeit keine lokalen Wetterabrufe; Bright
+Sky ist kein automatischer Fallback. Das Config-Flow-Label weist auf die
+Opt-in-Standortübertragung hin.

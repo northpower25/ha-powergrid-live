@@ -21,6 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_recorder_block_till_done,
@@ -49,6 +50,7 @@ from custom_components.stromnetz_live.entsoe_api import COUNTRY_KEYS, NEIGHBOR_A
 from custom_components.stromnetz_live.models import (
     DataPoint,
     EnergyChartsData,
+    ForecastData,
     FrequencyData,
     GenerationData,
     PhysicalFlowsData,
@@ -62,6 +64,7 @@ from custom_components.stromnetz_live.sensor import (
     CARBON_INTENSITY_KEY,
     EXPERIMENTAL_NAMES,
     FLOW_SENSOR_NAMES,
+    FORECAST_SENSOR_NAMES,
     MIX_NAMES,
     MIX_SERIES,
     RENEWABLE_LOAD_ANALYSIS_NAMES,
@@ -75,6 +78,7 @@ from custom_components.stromnetz_live.sensor import (
     StromnetzSensor,
     analysis_attributes,
 )
+from custom_components.stromnetz_live.weather_api import LocalWeatherData
 from custom_components.stromnetz_live.websocket import websocket_prices
 
 pytestmark = pytest.mark.usefixtures("recorder_db_url", "enable_custom_integrations")
@@ -127,7 +131,106 @@ def _mock_api_client() -> tuple[EnergyChartsClient, AsyncMock]:
     client_mock.async_get_frequency_data.return_value = _make_data().frequency
     client_mock.async_get_generation_data.return_value = _make_data().generation
     client_mock.async_get_price_data.return_value = _make_data().price
+    client_mock.async_get_forecast_data.return_value = ForecastData(
+        country="DE", series={}, errors={"fixture": "not_configured"}
+    )
+    client_mock.async_get_physical_flows.return_value = PhysicalFlowsData(
+        series={},
+        source=SourceInfo(
+            provider="Energy-Charts.info",
+            endpoint="/v2/cbpf",
+            retrieved_at=RETRIEVED_AT,
+            attribution="Energy-Charts.info",
+            license=None,
+        ),
+        errors={"fixture": "not_configured"},
+    )
     return cast(EnergyChartsClient, client_mock), client_mock
+
+
+async def test_opted_in_bright_sky_weather_sensor_exposes_fresh_values(
+    hass: HomeAssistant,
+) -> None:
+    """Local weather is only registered with explicit opt-in and has provenance."""
+    api_client, _ = _mock_api_client()
+    now = dt_util.utcnow().astimezone(UTC)
+    weather_data = LocalWeatherData.from_responses(
+        {
+            "weather": [
+                {
+                    "timestamp": now.isoformat(),
+                    "temperature": 8.5,
+                    "wind_speed": 12.0,
+                    "cloud_cover": 40,
+                }
+            ]
+        },
+        {"alerts": []},
+        retrieved_at=now,
+    )
+    weather_client = MagicMock()
+    weather_client.async_get_local_weather = AsyncMock(return_value=weather_data)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={
+            "flow_source": "none",
+            "weather_source": "bright_sky",
+            "local_weather_enabled": True,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.stromnetz_live.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.stromnetz_live.BrightSkyClient",
+            return_value=weather_client,
+        ),
+        patch(
+            "custom_components.stromnetz_live.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.stromnetz_live.coordinator.EnergyChartsClient",
+            return_value=api_client,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.stromnetz_live_local_weather_temperature")
+    assert state is not None
+    assert state.state == "8.5"
+    assert state.attributes["source"] == "DWD data via Bright Sky"
+    assert state.attributes["measurement_kind"] == "measurement"
+    assert state.attributes["confidence"] == 100
+    assert "latitude" not in state.attributes
+    assert "longitude" not in state.attributes
+    weather_client.async_get_local_weather.assert_awaited_once()
+
+    stale_data = LocalWeatherData.from_responses(
+        {
+            "weather": [
+                {
+                    "timestamp": (now - timedelta(hours=2)).isoformat(),
+                    "temperature": 8.5,
+                }
+            ]
+        },
+        {"alerts": []},
+        retrieved_at=now,
+    )
+    weather_client.async_get_local_weather.return_value = stale_data
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    stale_state = hass.states.get("sensor.stromnetz_live_local_weather_temperature")
+    assert stale_state is not None
+    assert stale_state.state == "unknown"
+    assert stale_state.attributes["diagnostic_reason"] == "stale_data"
 
 
 async def test_user_flow_sets_up_and_exposes_coordinated_data(
@@ -160,6 +263,7 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
 
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         assert entry.state is ConfigEntryState.LOADED
+        assert entry.options["flow_source"] == "energy_charts"
         data = entry.runtime_data.data
         assert data.frequency is not None
         assert data.generation is not None
@@ -193,9 +297,11 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
             + 1
             + len(EXPERIMENTAL_NAMES)
             + len(MIX_NAMES)
+            + len(FORECAST_SENSOR_NAMES)
             + len(PENDING_VALUES)
             + len(PENDING_SOURCES)
-            + 10
+            + len(FLOW_SENSOR_NAMES)
+            + 14
         )
         for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES, *RENEWABLE_LOAD_ANALYSIS_NAMES):
             assert hass.states.get(f"sensor.stromnetz_live_{key}") is not None
@@ -208,7 +314,7 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.sidebar_title == "Stromnetz Live"
         assert panel.config["_panel_custom"]["module_url"] == MODULE_URL
-        assert len(panel.config["dashboard"]["views"]) == 9
+        assert len(panel.config["dashboard"]["views"]) == 12
         views = panel.config["dashboard"]["views"]
         assert [view["path"] for view in views] == [
             "energy-center",
@@ -216,14 +322,17 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
             "mix",
             "frequency",
             "market",
+            "flows",
             "status",
             "forecasts",
             "weather",
             "gas-storage",
+            "energy-weather",
+            "sustainability",
         ]
         assert views[2]["cards"][2]["type"] == "statistics-graph"
         assert views[2]["cards"][2]["days_to_show"] == 7
-        assert len(views[5]["cards"][1]["entities"]) == 10
+        assert len(views[6]["cards"][1]["entities"]) == 14
         weather = hass.states.get("sensor.stromnetz_live_energy_weather_state")
         agsi = hass.states.get("sensor.stromnetz_live_agsi_status")
         assert weather is not None and weather.state == "unknown"
@@ -307,6 +416,7 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         api_mock.async_get_frequency_data.assert_awaited_once()
         api_mock.async_get_generation_data.assert_awaited_once()
         api_mock.async_get_price_data.assert_awaited_once()
+        api_mock.async_get_forecast_data.assert_awaited_once()
 
         duplicate_result = await hass.config_entries.flow.async_init(
             DOMAIN,
@@ -367,6 +477,7 @@ async def test_diagnostics_do_not_include_config_entry_data(
         "generation",
         "price",
         "load",
+        "forecast",
     }
     assert "sensitive-value" not in repr(diagnostics)
     assert "api_key" not in repr(diagnostics)
@@ -478,15 +589,12 @@ async def test_recorder_compiles_measurements_including_negative_price(
         result = await get_instance(hass).async_add_executor_job(compile_now)
         assert result["sensor.stromnetz_live_grid_frequency"]["meta"]["has_mean"]
         assert result["sensor.stromnetz_live_load"]["meta"]["has_mean"]
-        assert result["sensor.stromnetz_live_grid_stress_index"]["meta"]["has_mean"]
+        assert "sensor.stromnetz_live_grid_stress_index" not in result
         assert result["sensor.stromnetz_live_gas_generation"]["meta"]["has_mean"]
         assert result["sensor.stromnetz_live_gas_share_generation"]["meta"]["has_mean"]
-        assert (
-            result["sensor.stromnetz_live_day_ahead_price_next_interval"]["stat"][
-                "mean"
-            ]
-            == pytest.approx(-3.4)
-        )
+        assert result["sensor.stromnetz_live_day_ahead_price_next_interval"]["stat"][
+            "mean"
+        ] == pytest.approx(-3.4)
         assert "sensor.stromnetz_live_price_status" not in result
         assert "sensor.stromnetz_live_price_last_success" not in result
         assert "sensor.stromnetz_live_powergrid_signal" not in result
@@ -552,6 +660,7 @@ async def test_coordinator_fails_only_when_all_sources_fail(
         "generation",
         "price",
         "load",
+        "forecast",
     }
     assert all(not status.available for status in coordinator.source_status.values())
 
@@ -620,7 +729,7 @@ async def test_sensor_platform_exposes_live_states_and_unloads(
         assert index is not None
         assert index.attributes["state_class"] == "measurement"
         assert "device_class" not in index.attributes
-        assert "unit_of_measurement" not in index.attributes
+        assert index.attributes["unit_of_measurement"] == "%"
         for key in (
             "grid_frequency_updated",
             "price_status",
@@ -729,9 +838,10 @@ async def test_renewable_load_share_uses_its_own_timestamp(hass: HomeAssistant) 
         assert sensor.extra_state_attributes["data_timestamp"] == timestamp.isoformat()
         assert sensor.extra_state_attributes["source"] == "Energy-Charts.info"
         assert sensor.extra_state_attributes["data_age"] == 900
-        assert sensor.extra_state_attributes["valid_until"] == (
-            timestamp + timedelta(hours=3)
-        ).isoformat()
+        assert (
+            sensor.extra_state_attributes["valid_until"]
+            == (timestamp + timedelta(hours=3)).isoformat()
+        )
     with patch(
         "custom_components.stromnetz_live.sensor.dt_util.utcnow",
         return_value=timestamp + timedelta(hours=3, seconds=1),
@@ -892,9 +1002,7 @@ async def test_carbon_intensity_classifies_and_excludes_unknown(
 
     coordinator.data = replace(
         data,
-        generation=replace(
-            generation, series={"wind_onshore": series["wind_onshore"]}
-        ),
+        generation=replace(generation, series={"wind_onshore": series["wind_onshore"]}),
     )
     with patch(
         "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
@@ -1044,16 +1152,20 @@ async def test_experimental_sensors_reject_missing_and_stale_inputs(
         gas = MixSensor(coordinator, "entry", "gas", False)
         water = MixSensor(coordinator, "entry", "hydro", True)
         assert traffic.native_value == "YELLOW"
-        assert isinstance(index.native_value, float)
+        assert index.native_value is None
         assert gas.native_value == 1
         assert water.native_value == round(200 / len(series), 2)
         assert traffic.extra_state_attributes["calculation_model"] == "experimental"
-        assert index.extra_state_attributes["version"] == 1
+        assert index.extra_state_attributes["calculation_version"] == 2
+        assert (
+            index.extra_state_attributes["diagnostic_reason"]
+            == "missing_required_input"
+        )
         coordinator.data = replace(
             coordinator.data, price=replace(price, points=points[:-1])
         )
         assert traffic.native_value is None
-        assert index.native_value is not None
+        assert index.native_value is None
         coordinator.data = replace(coordinator.data, frequency=None)
         assert index.native_value is None
         series.pop("fossil_gas")
@@ -1315,9 +1427,7 @@ async def test_physical_flow_sensors_use_complete_common_intervals(
             coordinator.data,
             load=replace(
                 load,
-                points=(
-                    DataPoint(timestamp + timedelta(minutes=15), 1000),
-                ),
+                points=(DataPoint(timestamp + timedelta(minutes=15), 1000),),
             ),
         )
         assert sensors["import_dependency"].native_value is None
@@ -1331,9 +1441,12 @@ def test_dashboard_has_an_opt_in_physical_flows_view() -> None:
             *SENSOR_NAMES,
             *ANALYSIS_NAMES,
             *EXPERIMENTAL_NAMES,
+            *FORECAST_SENSOR_NAMES,
             *MIX_NAMES,
+            *RENEWABLE_LOAD_ANALYSIS_NAMES,
             *DIAGNOSTICS,
             *PENDING_VALUES,
+            CARBON_INTENSITY_KEY,
             *(f"{source}_status" for source in PENDING_SOURCES),
             *FLOW_SENSOR_NAMES,
             "flows_status",
@@ -1347,6 +1460,45 @@ def test_dashboard_has_an_opt_in_physical_flows_view() -> None:
     flows = next(view for view in enabled["views"] if view["path"] == "flows")
     assert flows["title"] == "Stromflüsse"
     assert len(flows["cards"][1]["entities"]) == 4
+
+
+def test_dashboard_has_approved_views_and_responsive_breakpoints() -> None:
+    """Keep approved view routes and mobile/tablet-friendly layout rules."""
+    ids = {
+        key: f"sensor.stromnetz_live_{key}"
+        for key in (
+            *SENSOR_NAMES,
+            *ANALYSIS_NAMES,
+            *EXPERIMENTAL_NAMES,
+            *FORECAST_SENSOR_NAMES,
+            *MIX_NAMES,
+            *RENEWABLE_LOAD_ANALYSIS_NAMES,
+            *DIAGNOSTICS,
+            *PENDING_VALUES,
+            CARBON_INTENSITY_KEY,
+            *(f"{source}_status" for source in PENDING_SOURCES),
+            *FLOW_SENSOR_NAMES,
+            "flows_status",
+            "flows_last_success",
+            "negative_price_window",
+        )
+    }
+    config = dashboard_config(ids, "entry", include_flows=True)
+    paths = {view["path"] for view in config["views"]}
+    assert {
+        "flows",
+        "forecasts",
+        "sustainability",
+        "weather",
+        "energy-weather",
+    } <= paths
+
+    assets = Path(__file__).parents[1] / "custom_components/stromnetz_live/www"
+    panel_css = (assets / "stromnetz_live_card/stromnetz-live-panel.js").read_text()
+    card_css = (assets / "stromnetz_live_card/stromnetz-live-card.js").read_text()
+    assert "repeat(auto-fit,minmax(min(100%,360px),1fr))" in panel_css
+    assert "@media (max-width:500px)" in panel_css
+    assert "@media (max-width:400px)" in card_css
 
 
 async def test_analysis_entities_expose_values_and_diagnostics(
@@ -1365,8 +1517,12 @@ async def test_analysis_entities_expose_values_and_diagnostics(
         DataPoint(start + timedelta(minutes=15 * i), v) for i, v in enumerate(values)
     )
     mock.async_get_price_data.return_value = replace(
-        base, interval_minutes=15, current=points[0], next_interval=points[1],
-        points=points, source=replace(
+        base,
+        interval_minutes=15,
+        current=points[0],
+        next_interval=points[1],
+        points=points,
+        source=replace(
             base.source,
             retrieved_at=datetime(
                 2026, 12, 13, 1, 50, tzinfo=ZoneInfo("Europe/Berlin")

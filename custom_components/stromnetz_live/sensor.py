@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -25,8 +26,11 @@ from .coordinator import (
 )
 from .entsoe_api import COUNTRY_KEYS, FLOW_MAX_AGE, GERMANY_DOMAIN, NEIGHBOR_AREAS
 from .experimental import MODEL_VERSION, day_median, settings, signal, stress
+from .forecast import best_green_window
+from .grid_stress import GridStressEvaluation, evaluate_grid_stress
 from .models import (
     DataPoint,
+    ForecastSeriesData,
     FrequencyData,
     GenerationData,
     LoadData,
@@ -40,6 +44,7 @@ from .pending import (
     PendingValueSensor,
 )
 from .quality import confidence
+from .weather_api import MAX_WEATHER_AGE, LocalWeatherData
 
 FREQUENCY_MAX_AGE = timedelta(minutes=10)
 POWER_MAX_AGE = timedelta(hours=3)
@@ -120,11 +125,28 @@ async def async_setup_entry(
     )
     entities.append(CarbonIntensitySensor(coordinator, entry.entry_id))
     entities.extend(
-        PendingValueSensor(entry.entry_id, key, entry.options) for key in PENDING_VALUES
+        PendingValueSensor(entry.entry_id, key, entry.options)
+        for key in PENDING_VALUES
+        if not (
+            coordinator.local_weather_client is not None
+            and key in LOCAL_WEATHER_SENSOR_NAMES
+        )
+    )
+    if coordinator.local_weather_client is not None:
+        entities.extend(
+            LocalWeatherSensor(coordinator, entry.entry_id, key)
+            for key in LOCAL_WEATHER_SENSOR_NAMES
+        )
+    entities.extend(
+        ForecastSensor(coordinator, entry.entry_id, key)
+        for key in FORECAST_SENSOR_NAMES
     )
     entities.extend(
         PendingSourceSensor(entry.entry_id, source, entry.options)
         for source in PENDING_SOURCES
+        if not (
+            coordinator.local_weather_client is not None and source == "local_weather"
+        )
     )
     entities.extend(
         MixSensor(coordinator, entry.entry_id, key, share)
@@ -138,11 +160,17 @@ async def async_setup_entry(
             "generation",
             "load",
             "price",
-            *(("flows",) if coordinator.entsoe_client is not None else ()),
+            "forecast",
+            *(
+                ("local_weather",)
+                if coordinator.local_weather_client is not None
+                else ()
+            ),
+            *(("flows",) if coordinator.flow_source is not None else ()),
         )
         for kind in ("status", "last_success")
     )
-    if coordinator.entsoe_client is not None:
+    if coordinator.flow_source is not None:
         entities.extend(
             PhysicalFlowSensor(coordinator, entry.entry_id, key)
             for key in FLOW_SENSOR_NAMES
@@ -168,7 +196,25 @@ SENSOR_NAMES = {
 
 EXPERIMENTAL_NAMES = {
     "powergrid_signal": "Stromampel (experimentell)",
-    "grid_stress_index": "Experimental Grid Stress Index",
+    "grid_stress_index": "Grid Stress Index",
+}
+FORECAST_SENSOR_NAMES = {
+    "forecast_generation_wind": "Windprognose Erzeugung",
+    "forecast_generation_solar": "Solarprognose Erzeugung",
+    "forecast_load": "Lastprognose",
+    "forecast_renewables_share": "Prognostizierter EE-Anteil",
+    "forecast_valid_at": "Prognose gültig ab",
+    "best_green_window": "Bestes grünes Zeitfenster",
+}
+LOCAL_WEATHER_SENSOR_NAMES = {
+    "local_weather_temperature": "Lokale Temperatur",
+    "local_weather_precipitation": "Lokaler Niederschlag",
+    "local_weather_wind_speed": "Lokale Windgeschwindigkeit",
+    "local_weather_wind_direction": "Lokale Windrichtung",
+    "local_weather_cloud_cover": "Lokale Bewölkung",
+    "local_weather_condition": "Lokale Wetterlage",
+    "local_weather_warning_count": "Lokale Warnungszahl",
+    "local_weather_highest_warning_level": "Höchste lokale Warnstufe",
 }
 
 ANALYSIS_NAMES = {
@@ -278,9 +324,7 @@ def _common_flow_snapshot(
         return None
     if len({data.series[key].resolution for key in keys}) != 1:
         return None
-    timestamps = {
-        point.timestamp for point in data.series[keys[0]].points
-    }
+    timestamps = {point.timestamp for point in data.series[keys[0]].points}
     for key in keys[1:]:
         timestamps.intersection_update(
             point.timestamp for point in data.series[key].points
@@ -306,6 +350,185 @@ def _common_flow_snapshot(
     return timestamp, values
 
 
+def _parse_interval(value: str | None) -> timedelta | None:
+    if value is None:
+        return None
+    match = re.fullmatch(
+        r"P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?"
+        r"(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?)?",
+        value,
+    )
+    if match is None:
+        return None
+    interval = timedelta(
+        days=int(match.group("days") or 0),
+        hours=int(match.group("hours") or 0),
+        minutes=int(match.group("minutes") or 0),
+        seconds=int(match.group("seconds") or 0),
+    )
+    return interval if interval > timedelta(0) else None
+
+
+def _grid_stress_evaluation(
+    coordinator: StromnetzLiveCoordinator,
+) -> GridStressEvaluation:
+    data = coordinator.data
+    now = dt_util.utcnow()
+    if data is None:
+        return evaluate_grid_stress(
+            country=coordinator.country,
+            load_mw=None,
+            load_at=None,
+            load_interval=None,
+            net_import_mw=None,
+            flows_at=None,
+            flow_interval=None,
+            frequency_hz=None,
+            frequency_at=None,
+            residual_load_mw=None,
+            residual_at=None,
+            now=now,
+        )
+    load = data.load.points[-1] if data.load and data.load.points else None
+    residual = (
+        data.generation.residual_load[-1]
+        if data.generation and data.generation.residual_load
+        else None
+    )
+    frequency = (
+        data.frequency.points[-1] if data.frequency and data.frequency.points else None
+    )
+    flow = _common_flow_snapshot(data.flows, now) if data.flows is not None else None
+    flow_interval = (
+        next(iter(data.flows.series.values())).resolution
+        if data.flows is not None and data.flows.series
+        else None
+    )
+    imports = (
+        sum(value for key, value in flow[1].items() if key.startswith("import_"))
+        if flow is not None
+        else None
+    )
+    exports = (
+        sum(value for key, value in flow[1].items() if key.startswith("export_"))
+        if flow is not None
+        else None
+    )
+    net_import = (
+        max(imports - exports, 0)
+        if imports is not None and exports is not None
+        else None
+    )
+    return evaluate_grid_stress(
+        country=coordinator.country,
+        load_mw=load.value if load else None,
+        load_at=load.timestamp if load else None,
+        load_interval=_parse_interval(data.load.resolution) if data.load else None,
+        net_import_mw=net_import,
+        flows_at=flow[0] if flow else None,
+        flow_interval=flow_interval,
+        frequency_hz=frequency.value if frequency else None,
+        frequency_at=frequency.timestamp if frequency else None,
+        residual_load_mw=residual.value if residual else None,
+        residual_at=residual.timestamp if residual else None,
+        now=now,
+    )
+
+
+def _grid_stress_diagnostics(
+    coordinator: StromnetzLiveCoordinator,
+) -> dict[str, Any]:
+    """Describe the real sources and observation-age limits of Grid Stress."""
+    data = coordinator.data
+    attributes: dict[str, Any] = {
+        "source": None,
+        "source_type": "derived",
+        "last_update": None,
+        "data_age": None,
+        "valid_until": None,
+        "measurement_kind": "derived",
+        "area": coordinator.country,
+    }
+    if data is None:
+        return attributes
+
+    source_infos = [
+        source
+        for source in (
+            data.frequency.source if data.frequency else None,
+            data.generation.source if data.generation else None,
+            data.flows.source if data.flows else None,
+        )
+        if source is not None
+    ]
+    attributes["source"] = (
+        ", ".join(sorted({source.attribution for source in source_infos})) or None
+    )
+    attributes["source_endpoints"] = sorted(
+        {source.endpoint for source in source_infos}
+    )
+    attributes["source_last_updates"] = {
+        source.provider: source.retrieved_at.isoformat() for source in source_infos
+    }
+    if source_infos:
+        last_update = min(source.retrieved_at for source in source_infos)
+        attributes["last_update"] = last_update.isoformat()
+
+    load = data.load.points[-1] if data.load and data.load.points else None
+    residual = (
+        data.generation.residual_load[-1]
+        if data.generation and data.generation.residual_load
+        else None
+    )
+    frequency = (
+        data.frequency.points[-1] if data.frequency and data.frequency.points else None
+    )
+    flow = _common_flow_snapshot(data.flows, dt_util.utcnow()) if data.flows else None
+    timestamps = {
+        "load": load.timestamp if load else None,
+        "residual_load": residual.timestamp if residual else None,
+        "frequency": frequency.timestamp if frequency else None,
+        "flows": flow[0] if flow else None,
+    }
+    attributes["input_timestamps"] = {
+        name: timestamp.isoformat()
+        for name, timestamp in timestamps.items()
+        if timestamp is not None
+    }
+    now = dt_util.utcnow().astimezone(UTC)
+    if all(timestamp is not None for timestamp in timestamps.values()):
+        input_times = [
+            timestamp.astimezone(UTC)
+            for timestamp in timestamps.values()
+            if timestamp is not None
+        ]
+        age_seconds = max(
+            (now - timestamp).total_seconds() for timestamp in input_times
+        )
+        attributes["data_age"] = age_seconds if age_seconds >= 0 else None
+        if (
+            load is not None
+            and residual is not None
+            and frequency is not None
+            and data.load is not None
+            and flow is not None
+            and data.flows is not None
+            and data.flows.series
+        ):
+            load_interval = _parse_interval(data.load.resolution)
+            flow_interval = next(iter(data.flows.series.values())).resolution
+            if load_interval is not None:
+                interval = max(load_interval, flow_interval)
+                expiries = (
+                    load.timestamp + interval,
+                    flow[0] + interval,
+                    residual.timestamp + load_interval,
+                    frequency.timestamp + timedelta(minutes=5),
+                )
+                attributes["valid_until"] = min(expiries).isoformat()
+    return attributes
+
+
 def _latest_country_flow(
     data: PhysicalFlowsData,
     direction: str,
@@ -322,6 +545,257 @@ def _latest_country_flow(
         and _fresh(curve.points[-1].timestamp, now, FLOW_MAX_AGE)
         else None
     )
+
+
+class ForecastSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose Energy-Charts forecast values with provider and validity metadata."""
+
+    _attr_state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {FORECAST_SENSOR_NAMES[key]}"
+        if key in {
+            "forecast_generation_wind",
+            "forecast_generation_solar",
+            "forecast_load",
+        }:
+            self._attr_native_unit_of_measurement = UnitOfPower.MEGA_WATT
+            self._attr_device_class = SensorDeviceClass.POWER
+        elif key == "forecast_renewables_share":
+            self._attr_native_unit_of_measurement = PERCENTAGE
+        else:
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+            self._attr_state_class = None
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _forecast(self) -> ForecastSeriesData | None:
+        data = self.coordinator.data
+        if data is None or data.forecasts is None:
+            return None
+        field = {
+            "forecast_generation_wind": "generation_wind",
+            "forecast_generation_solar": "generation_solar",
+            "forecast_load": "load",
+            "forecast_renewables_share": "renewables_share",
+            "forecast_valid_at": "renewables_share",
+            "best_green_window": "renewables_share",
+        }[self.key]
+        return data.forecasts.get(field)
+
+    def _valid_point(self, forecast: ForecastSeriesData) -> DataPoint | None:
+        now = dt_util.utcnow().astimezone(UTC)
+        if forecast.substituted is not False or now > forecast.valid_until.astimezone(
+            UTC
+        ):
+            return None
+        current = next(
+            (
+                point
+                for point in reversed(forecast.points)
+                if point.timestamp.astimezone(UTC)
+                <= now
+                < point.timestamp.astimezone(UTC) + forecast.resolution
+            ),
+            None,
+        )
+        return current or next(
+            (
+                point
+                for point in forecast.points
+                if point.timestamp.astimezone(UTC) >= now
+            ),
+            None,
+        )
+
+    def _best_window(self, forecast: ForecastSeriesData) -> datetime | None:
+        if forecast.substituted is not False or dt_util.utcnow().astimezone(
+            UTC
+        ) > forecast.valid_until.astimezone(UTC):
+            return None
+        result = best_green_window(
+            forecast.points,
+            resolution=forecast.resolution,
+            now=dt_util.utcnow(),
+            substituted=forecast.substituted,
+        )
+        return result.start if result is not None else None
+
+    @property
+    def native_value(self) -> float | datetime | None:
+        forecast = self._forecast()
+        if forecast is None:
+            return None
+        if self.key == "best_green_window":
+            return self._best_window(forecast)
+        point = self._valid_point(forecast)
+        if self.key == "forecast_valid_at":
+            return point.timestamp if point is not None else None
+        return round(point.value, 3) if point is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        forecast = self._forecast()
+        now = dt_util.utcnow().astimezone(UTC)
+        age = (
+            now - forecast.forecast_created_at.astimezone(UTC)
+            if forecast is not None
+            else None
+        )
+        value_available = (
+            forecast is not None
+            and forecast.substituted is False
+            and self.native_value is not None
+        )
+        return {
+            "source": forecast.source.attribution if forecast else None,
+            "source_type": "api",
+            "source_endpoint": forecast.source.endpoint if forecast else None,
+            "forecast_created_at": (
+                forecast.forecast_created_at.isoformat() if forecast else None
+            ),
+            "last_update": (
+                forecast.source.retrieved_at.isoformat() if forecast else None
+            ),
+            "forecast_horizon": forecast.forecast_horizon if forecast else None,
+            "resolution": forecast.resolution.total_seconds() if forecast else None,
+            "valid_until": forecast.valid_until.isoformat() if forecast else None,
+            "confidence": (
+                confidence(age, UPDATE_INTERVAL, complete=True)
+                if age is not None and age >= timedelta(0)
+                else 0
+            ),
+            "data_age": age.total_seconds() if age is not None else None,
+            "measurement_kind": "forecast",
+            "area": self.coordinator.country,
+            "substituted": forecast.substituted if forecast else None,
+            "diagnostic_reason": (
+                None
+                if value_available
+                else "country_not_supported"
+                if self.coordinator.country not in {"DE", "AT", "CH"}
+                else "forecast_not_available_or_not_verified"
+            ),
+            "source_license": (
+                forecast.source.license if forecast is not None else None
+            ),
+        }
+
+    @property
+    def available(self) -> bool:
+        return super().available
+
+
+class LocalWeatherSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Expose opted-in Bright Sky observations without deriving weather values."""
+
+    _attr_state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {LOCAL_WEATHER_SENSOR_NAMES[key]}"
+        units = {
+            "local_weather_temperature": "°C",
+            "local_weather_precipitation": "mm",
+            "local_weather_wind_speed": "km/h",
+            "local_weather_wind_direction": "°",
+            "local_weather_cloud_cover": PERCENTAGE,
+        }
+        self._attr_native_unit_of_measurement = units.get(key)
+        if key == "local_weather_temperature":
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE
+        if key == "local_weather_condition":
+            self._attr_state_class = None
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _weather(self) -> LocalWeatherData | None:
+        data = self.coordinator.data
+        return data.local_weather if data is not None else None
+
+    def _is_fresh(self, weather: LocalWeatherData | None) -> bool:
+        if weather is None:
+            return False
+        age = dt_util.utcnow().astimezone(UTC) - weather.timestamp.astimezone(UTC)
+        return timedelta(0) <= age <= MAX_WEATHER_AGE
+
+    @property
+    def native_value(self) -> float | int | str | None:
+        weather = self._weather()
+        if weather is None or not self._is_fresh(weather):
+            return None
+        values: dict[str, float | int | str | None] = {
+            "local_weather_temperature": weather.temperature,
+            "local_weather_precipitation": weather.precipitation,
+            "local_weather_wind_speed": weather.wind_speed,
+            "local_weather_wind_direction": weather.wind_direction,
+            "local_weather_cloud_cover": weather.cloud_cover,
+            "local_weather_condition": weather.condition,
+            "local_weather_warning_count": weather.warning_count,
+            "local_weather_highest_warning_level": weather.highest_warning_level,
+        }
+        return values[self.key]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        weather = self._weather()
+        now = dt_util.utcnow().astimezone(UTC)
+        age = now - weather.timestamp.astimezone(UTC) if weather is not None else None
+        return {
+            "source": weather.source.attribution if weather else None,
+            "source_type": "api",
+            "source_endpoint": weather.source.endpoint if weather else None,
+            "last_update": (
+                weather.source.retrieved_at.isoformat() if weather else None
+            ),
+            "data_timestamp": weather.timestamp.isoformat() if weather else None,
+            "data_age": age.total_seconds() if age is not None else None,
+            "confidence": (
+                confidence(
+                    age,
+                    UPDATE_INTERVAL,
+                    complete=self.native_value is not None,
+                )
+                if age is not None
+                else 0
+            ),
+            "valid_until": (
+                (weather.timestamp + MAX_WEATHER_AGE).isoformat() if weather else None
+            ),
+            "measurement_kind": "measurement",
+            "area": "home_assistant_location",
+            "diagnostic_reason": (
+                "source_unavailable"
+                if weather is None
+                else "stale_data"
+                if not self._is_fresh(weather)
+                else "field_not_available"
+                if self.native_value is None
+                else None
+            ),
+            "warning_count": weather.warning_count if weather else None,
+            "highest_warning_level": (
+                weather.highest_warning_level if weather else None
+            ),
+            "source_license": weather.source.license if weather else None,
+        }
+
+    @property
+    def available(self) -> bool:
+        return super().available
 
 
 class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
@@ -516,9 +990,7 @@ class CarbonIntensitySensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorE
     _attr_native_unit_of_measurement = "gCO2eq/kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(
-        self, coordinator: StromnetzLiveCoordinator, entry_id: str
-    ) -> None:
+    def __init__(self, coordinator: StromnetzLiveCoordinator, entry_id: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry_id}_{CARBON_INTENSITY_KEY}"
 
@@ -585,11 +1057,14 @@ class CarbonIntensitySensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorE
         attrs["confidence"] = min(quality, 50)
         attrs["diagnostic_reason"] = None
         attrs["valid_until"] = (timestamp + 8 * UPDATE_INTERVAL).isoformat()
-        value = sum(
-            value * CARBON_FACTORS[key]
-            for key, value in values.items()
-            if key in CARBON_FACTORS
-        ) / classified
+        value = (
+            sum(
+                value * CARBON_FACTORS[key]
+                for key, value in values.items()
+                if key in CARBON_FACTORS
+            )
+            / classified
+        )
         return round(value, 2), attrs
 
     @property
@@ -702,9 +1177,7 @@ class RenewableLoadAnalysisSensor(
         return attributes
 
 
-class PhysicalFlowSensor(
-    CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity
-):
+class PhysicalFlowSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
     """Expose ENTSO-E physical flows without mixing commercial schedules."""
 
     _attr_native_unit_of_measurement: str | None = UnitOfPower.MEGA_WATT
@@ -791,8 +1264,7 @@ class PhysicalFlowSensor(
         country_data = FLOW_COUNTRY_SENSORS.get(self.key)
         measurement_kind = (
             "measurement"
-            if country_data is not None
-            and len(NEIGHBOR_AREAS[country_data[1]]) == 1
+            if country_data is not None and len(NEIGHBOR_AREAS[country_data[1]]) == 1
             else "derived"
         )
         timestamp = self._flow_timestamp()
@@ -803,11 +1275,12 @@ class PhysicalFlowSensor(
                 "source_endpoint": data.flows.source.endpoint,
                 "last_update": data.flows.source.retrieved_at.isoformat(),
                 "data_age": None,
-                "confidence": None,
+                "confidence": 0,
                 "measurement_kind": measurement_kind,
                 "flow_type": "physical",
                 "valid_until": None,
-                "unavailable_reason": "No fresh complete interval",
+                "area": "DE",
+                "diagnostic_reason": "no_fresh_complete_interval",
             }
             if self.key == "import_dependency":
                 attributes["calculation"] = (
@@ -830,9 +1303,19 @@ class PhysicalFlowSensor(
             "source_endpoint": data.flows.source.endpoint,
             "last_update": data.flows.source.retrieved_at.isoformat(),
             "data_age": age.total_seconds() if age >= timedelta(0) else None,
-            "confidence": None,
+            "confidence": confidence(
+                age,
+                data.flows.series[
+                    f"{FLOW_COUNTRY_SENSORS[self.key][0]}_"
+                    f"{FLOW_COUNTRY_SENSORS[self.key][1]}"
+                ].resolution
+                if self.key in FLOW_COUNTRY_SENSORS
+                else next(iter(data.flows.series.values())).resolution,
+                complete=True,
+            ),
             "measurement_kind": measurement_kind,
             "flow_type": "physical",
+            "area": "DE",
             "germany_domain": GERMANY_DOMAIN,
             "interval_seconds": int(
                 data.flows.series[
@@ -841,13 +1324,12 @@ class PhysicalFlowSensor(
                 ].resolution.total_seconds()
             )
             if self.key in FLOW_COUNTRY_SENSORS
-            else int(
-                next(iter(data.flows.series.values())).resolution.total_seconds()
-            ),
+            else int(next(iter(data.flows.series.values())).resolution.total_seconds()),
             "source_license": data.flows.source.license,
             "data_timestamp": timestamp.isoformat(),
             "valid_until": (timestamp + FLOW_MAX_AGE).isoformat(),
             "areas": list(areas),
+            "diagnostic_reason": None,
         }
         calculations = {
             "import_total": "sum(import_<country>) for all adjacent areas",
@@ -972,6 +1454,7 @@ class ExperimentalSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEnti
         }
         if key == "grid_stress_index":
             self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_native_unit_of_measurement = PERCENTAGE
 
     @property
     def suggested_object_id(self) -> str:
@@ -981,6 +1464,13 @@ class ExperimentalSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEnti
         data = self.coordinator.data
         if data is None:
             return None
+        if self.key == "grid_stress_index":
+            evaluation = _grid_stress_evaluation(self.coordinator)
+            return (
+                (evaluation.value, evaluation.diagnostic_reason)
+                if evaluation.value is not None
+                else None
+            )
         share = self.inputs["renewables_share_generation"].native_value
         price = self.inputs["day_ahead_price"].native_value
         if not isinstance(share, float | int) or not isinstance(price, float | int):
@@ -1002,15 +1492,50 @@ class ExperimentalSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEnti
 
     @property
     def native_value(self) -> str | float | None:
+        if self.key == "grid_stress_index":
+            return _grid_stress_evaluation(self.coordinator).value
         result = self._result()
         return result[0] if result else None
 
     @property
     def available(self) -> bool:
+        if self.key == "grid_stress_index":
+            return super().available
         return super().available and self._result() is not None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        if self.key == "grid_stress_index":
+            evaluation = _grid_stress_evaluation(self.coordinator)
+            return {
+                **_grid_stress_diagnostics(self.coordinator),
+                "calculation_model": "grid_stress_v2",
+                "calculation_version": 2,
+                "confidence": evaluation.confidence,
+                "diagnostic_reason": evaluation.diagnostic_reason,
+                "country_reference_missing": evaluation.country_reference_missing,
+                "country": self.coordinator.country,
+                "reference_load_mw": 75000
+                if self.coordinator.country == "DE"
+                else None,
+                "components": (
+                    {
+                        "load": evaluation.components.load,
+                        "import": evaluation.components.imports,
+                        "frequency": evaluation.components.frequency,
+                        "residual_load": evaluation.components.residual,
+                    }
+                    if evaluation.components is not None
+                    else None
+                ),
+                "weights": {
+                    "load": 0.4,
+                    "import": 0.25,
+                    "frequency": 0.2,
+                    "residual_load": 0.15,
+                },
+                "disclaimer": "Analyseindikator. Keine amtliche Netzbewertung.",
+            }
         result = self._result()
         return {
             "calculation_model": "experimental",
@@ -1111,8 +1636,7 @@ def analysis_attributes(
     """Diagnostic attributes shared by all analysis entities."""
     valid_until = analysis.valid_until.get(key)
     age = (
-        analysis.calculation_time.astimezone(UTC)
-        - analysis.last_update.astimezone(UTC)
+        analysis.calculation_time.astimezone(UTC) - analysis.last_update.astimezone(UTC)
     ).total_seconds()
     attributes: dict[str, Any] = {
         "source": analysis.source,

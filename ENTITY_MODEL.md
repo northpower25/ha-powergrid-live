@@ -5,19 +5,24 @@ Die am 15. Dezember 2026 festgelegte
 Widersprüchen Vorrang. Bestehende Preis-Entities bleiben unverändert; Aliase
 und automatische Quellenwechsel sind ausgeschlossen.
 
-Für Forecast, Energy Weather, lokales Wetter und Gasspeicher existieren
-Vorbereitungs-Entities ohne Datenanbindung. Sie bleiben `unknown`; ihre
-Herkunft ist nicht als tatsächliche Datenquelle ausgewiesen. Die
-entsprechenden Quellenstatus sind `not_configured` oder
-`validation_required`. Details und die Abgrenzung zum produktiv laufenden
-alten Stressmodell stehen in den
-[aktuellen Entscheidungen](docs/DECISIONS.md#2026-12-15-energy-weather-und-technischer-umsetzungsbeginn).
+Forecast-Entities verwenden nun den fixturebasierten Energy-Charts-Adapter;
+ihre Live-Verfügbarkeit ist nicht bestätigt. Lokales Wetter über Bright Sky
+ist nach Opt-in aktiv, überträgt dabei HA-Koordinaten und gibt nur vorhandene,
+frische Felder aus. DWD direkt und Global Energy Weather bleiben mangels
+Adapter `unknown`. AGSI+ bleibt inaktiv. Grid Stress nutzt die neue
+v2-Semantik unter der bestehenden Entity-ID. Details und Grenzen stehen in
+den [aktuellen Entscheidungen](docs/DECISIONS.md#2026-12-15-fixturebasierte-implementierung-phase-a-f).
 
 `carbon_intensity` ist als Intensität klassifizierter öffentlicher Erzeugung
 ohne Importe umgesetzt; Grenzen und Diagnose siehe
 [Methodik](docs/DECISIONS.md#2026-12-15-methodik-und-migration).
 
-Dies ist ein Zielmodell, keine Liste existierender Entitäten oder Zusage verfügbarer Daten. Alle IDs sind Vorschläge unter der Domain `stromnetz_live`; tatsächliche IDs, Verfügbarkeit und Umfang ergeben sich erst aus freigegebenen Quellen und Home-Assistant-Konventionen. Jedes fachliche Kapitel ist die angeforderte Kategorie. Die letzte Spalte bezeichnet zusätzlich die Home-Assistant-Entitätskategorie: `–` bedeutet keine, `diagnostic` eine Diagnoseentität.
+Dieses Modell trennt vorhandene, fixturebasiert angeschlossene und noch
+geplante Entitäten. Eine technische Entity garantiert weder Live-Verfügbarkeit
+noch verifizierte Lizenz oder Datenvertrag. Jedes fachliche Kapitel ist die
+angeforderte Kategorie. Die letzte Spalte bezeichnet zusätzlich die
+Home-Assistant-Entitätskategorie: `–` bedeutet keine, `diagnostic` eine
+Diagnoseentität.
 
 `measurement`, `total` und `total_increasing` sind mögliche State Classes; `–` bedeutet keine. `power`, `energy`, `frequency` und `timestamp` sind vorgesehene Device Classes; `–` bedeutet keine. Die tatsächliche Zulässigkeit jeder Kombination ist bei Implementierung gegen die dann gültige Home-Assistant-Version zu prüfen. Prozentwerte, Preisverhältnisse und CO₂-Intensität erhalten keine unpassende Device Class.
 
@@ -175,10 +180,16 @@ Gebotszone, Preisintervall und Zeitpunkt der Veröffentlichung sind anzugeben. N
 | `sensor.stromnetz_live_forecast_generation_solar` | MW | – | power | – |
 | `sensor.stromnetz_live_forecast_load` | MW | – | power | – |
 | `sensor.stromnetz_live_forecast_renewables_share` | % | – | – | – |
-| `sensor.stromnetz_live_forecast_grid_status` | – | – | – | – |
 | `sensor.stromnetz_live_forecast_valid_at` | Zeitstempel | – | timestamp | diagnostic |
+| `sensor.stromnetz_live_best_green_window` | Zeitstempel | – | timestamp | – |
 
-Prognoseziel, Gültigkeitsintervall, Erstellungszeit, Gebiet und Quelle sind kenntlich zu machen. Zeitreihen und ihr Speicherformat werden gesondert entworfen; ein Einzelzustand ersetzt keine komplette Prognose.
+Forecasts verwenden ausschließlich Energy-Charts-Forecast-Antworten. Die
+Entities sind implementiert, aber die Live-Antwort und der Datenvertrag sind
+nicht verifiziert. Attribute enthalten unter anderem Quelle,
+`forecast_created_at`, `forecast_horizon`, `last_update`, `valid_until`,
+Confidence, Alter und Gebiet. Best Green Window sucht drei zusammenhängende
+Stunden mit höchstem prognostiziertem EE-Anteil; ohne gültige vollständige
+Prognose kein Wert.
 
 ## Empfehlungen
 
@@ -199,12 +210,27 @@ Die Zustände und das konkrete Mapping auf Home-Assistant-Zustand, Übersetzunge
 
 | Entity-ID | Einheit / Zustand | State Class | Device Class | HA-Kategorie |
 |---|---|---|---|---|
-| `sensor.stromnetz_live_local_pv_forecast` | W oder kW | – | power | – |
-| `sensor.stromnetz_live_local_context_updated` | Zeitstempel | – | timestamp | diagnostic |
-| `sensor.stromnetz_live_<source>_status` | Status | – | – | diagnostic |
-| `sensor.stromnetz_live_<source>_last_success` | Zeitstempel | – | timestamp | diagnostic |
+| `sensor.stromnetz_live_local_weather_temperature` | °C | measurement | temperature | – |
+| `sensor.stromnetz_live_local_weather_precipitation` | mm | measurement | – | – |
+| `sensor.stromnetz_live_local_weather_wind_speed` | km/h | measurement | – | – |
+| `sensor.stromnetz_live_local_weather_wind_direction` | ° | measurement | – | – |
+| `sensor.stromnetz_live_local_weather_cloud_cover` | % | measurement | – | – |
+| `sensor.stromnetz_live_local_weather_condition` | Zustand | – | – | – |
+| `sensor.stromnetz_live_local_weather_warning_count` | Anzahl | measurement | – | – |
+| `sensor.stromnetz_live_local_weather_highest_warning_level` | 1–4 | – | – | – |
+| `sensor.stromnetz_live_local_weather_status` | Status | – | – | diagnostic |
+| `sensor.stromnetz_live_energy_weather_state` | Zustand | – | – | – |
+| `sensor.stromnetz_live_energy_weather_score` | 0–100 | measurement | – | – |
+| `sensor.stromnetz_live_active_energy_weather_events` | Ereignisse | – | – | – |
 
-Eine lokale PV-Prognose setzt eine geeignete zusätzliche Prognosequelle oder HA-Entität und einen bekannten Anlagenbezug voraus; Wetter allein ist kein PV-Ertrag. Lokaler Wetterkontext kann vorhandene HA-Entitäten verwenden, sofern Herkunft und Aktualität bekannt sind, und muss nicht dupliziert werden. `<source>` ist ein stabiler Quellenplatzhalter. Quellenstatus soll mindestens verfügbar, veraltet, ausgefallen, nicht abgedeckt und nicht freigegeben unterscheiden, soweit bekannt. Der lokale Kontext ist optional und nach ausdrücklicher Zustimmung standortbezogen.
+Lokale Wetter-Entities werden nur bei Opt-in und Auswahl Bright Sky angelegt.
+Dabei gehen konfigurierte HA-Koordinaten an Bright Sky. Alle Sensoren enthalten
+Quelle, Aktualität, Confidence, Gültigkeitsende, Messart und Gebiet; fehlende
+Felder und veraltete Messwerte bleiben unbekannt. Die Warnstufe wird nicht aus
+Text-Severity abgeleitet. DWD direkt und die drei Energy-Weather-Entities
+haben noch keinen produktiven Datenadapter und bleiben unbekannt. Das
+Energy-Weather-Modul verwendet die festgelegten deutschen Kapazitätswerte,
+liefert aber ohne Warnungs-/Forecast-Eingänge keine produktive Bewertung.
 
 ## Gemeinsame Regeln
 

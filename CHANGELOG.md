@@ -2,11 +2,28 @@
 
 ## Unreleased
 
-- Rechenmodelle für grünes Zeitfenster, Energy Weather, physikalische Flüsse
-  und Grid Stress vorbereitet; keine neuen Livequellen angeschlossen.
-- Inaktive Prognose-/Wetter-/Gasspeicher-Entities und Dashboardansichten,
-  getrennte Wetter-Vormerkung und optionale AGSI+-Schlüsselverwaltung.
-  SMARD und AGSI+ bleiben deaktiviert; bestehender Stressindex unverändert.
+- Energy-Charts-Forecast- und CBPF-Flusspfade fixture-basiert angeschlossen;
+  neue Forecast-Entities, Best Green Window, Fluss- und
+  Importabhängigkeitswerte ergänzt. Endpoint-Semantik und Lizenz sind nicht
+  live verifiziert; fehlende oder ersetzte Forecast-Reihen bleiben unbekannt.
+- Grid Stress v2 an Last, Frequenz, Residuallast und physikalische Flüsse
+  angeschlossen. Zeitversetzte oder unvollständige Eingänge ergeben
+  `unknown`; für Deutschland gilt die Referenzlast 75 GW. Die vorhandene
+  Entity-ID bleibt, die Recorder-Historie ist semantisch nicht rückwirkend
+  vergleichbar.
+- Bright-Sky-Adapter für Opt-in-lokales Wetter und Wetter-Entities ergänzt.
+  HA-Koordinaten werden nur bei aktiviertem lokalen Wetter übermittelt.
+  Fehlende Felder bleiben unbekannt; direkte DWD-Warnstufen werden nur
+  übernommen, wenn der Anbieter sie ausdrücklich als Stufe 1–4 liefert.
+- Forecast-, Stromfluss-, Wetter-, Nachhaltigkeits- und Energy-Weather-
+  Dashboardansichten ergänzt. Energy Weather und DWD direkt bleiben mangels
+  Datenadapter unbekannt; AGSI+ und SMARD bleiben deaktiviert.
+- Einrichtung um Land, Flussquelle und Wetterquelle erweitert. Bestehende
+  Preis-Entity-IDs bleiben unverändert; es gibt keine Alias-Entities und
+  keinen automatischen Quellenwechsel.
+- Sensoren und Forecast, Stromfluss, Wetter, Datenschutz und
+  Aktualitätsgrenzen dokumentiert; nicht live validierte Datenverträge sind
+  ausdrücklich als solche markiert.
 - CO₂-Intensität der klassifizierten öffentlichen Erzeugung mit Diagnose
   ungeklärter Kategorien und Confidence-Begrenzung; Importe ausgeschlossen.
 - Neue berechnete EE-Lastquote und Differenz zur Anbieterquote mit abgestufter

@@ -103,3 +103,21 @@ grünes Zeitfenster; niemals mit dem Preisfenster verwechseln.
 - [Energy-Charts OpenAPI](https://api.energy-charts.info/openapi.json)
 - [Energy-Charts API-Dokumentation zu `/v2/public_power_forecast`](https://skmtc.dev/energy-charts/apis/energy-charts-api/docs/v2/public_power_forecast/get) — Drittanbieter-Index, nicht der Datenanbieter; nur ergänzender Hinweis auf die Parameternamen.
 - [Energy-Charts API-Dokumentation zu `/v2/ren_share_forecast`](https://skmtc.dev/energy-charts/apis/energy-charts-api/docs/v2/ren_share_forecast/get) — Drittanbieter-Index; aktuelle Substitutionssemantik dort nicht als verifiziert behandeln.
+
+## Technischer Umsetzungsstand
+
+Der Forecast-Adapter ist inzwischen fixturebasiert angeschlossen. Er fragt
+Wind, Solar und Last über `/v2/public_power_forecast` sowie EE-Lastanteil über
+`/v2/ren_share_forecast` ab; es werden keine Istwerte als Prognose verwendet.
+Die Entitäten heißen `forecast_generation_wind`,
+`forecast_generation_solar`, `forecast_load`,
+`forecast_renewables_share`, `forecast_valid_at` und `best_green_window`.
+Die Antwort wird nur verwendet, wenn die expliziten Zeit-, Einheiten-,
+Substitutions- und Herkunftsfelder der Implementierung gültig sind.
+
+Das 3-Stunden-Fenster benötigt lückenlose EE-Lastanteilsintervalle; bei
+Gleichstand wird der früheste Start gewählt. Die technischen Parser- und
+Berechnungstests belegen nur den vereinbarten Fixture-Vertrag. Sie lösen
+weder die oben offenen Live-Fragen noch die rechtliche Prüfung. Pro Refresh
+fallen vier Forecast-Requests an; endpoint-spezifische Drosselung kann die
+erste Aktualisierung merklich verzögern.

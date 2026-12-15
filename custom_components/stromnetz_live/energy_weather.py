@@ -5,6 +5,13 @@ from datetime import UTC, datetime, timedelta
 from math import isfinite
 from zoneinfo import ZoneInfo
 
+DE_INSTALLED_CAPACITY_MW = {
+    "wind_onshore": 72_800,
+    "wind_offshore": 11_800,
+    "solar": 122_700,
+}
+INSTALLED_CAPACITY_SOURCE = "User-provided reference values; not dynamically updated"
+
 
 @dataclass(frozen=True, slots=True)
 class EnergyForecast:
@@ -36,6 +43,25 @@ class EnergyWeather:
     solar_percent: float
     renewable_share: float
     risk_score: int
+    active_events: tuple[str, ...]
+    diagnostic_reason: str | None
+
+
+WARNING_EVENTS = {
+    "storm": "wind",
+    "storm gusts": "wind",
+    "severe storm gusts": "wind",
+    "hurricane gusts": "wind",
+    "hurricane winds": "wind",
+    "heavy rain": "water",
+    "continuous rain": "water",
+    "flood": "water",
+    "snow": "snow",
+    "heavy snow": "snow",
+    "ice": "ice",
+    "freezing rain": "ice",
+    "freezing conditions": "ice",
+}
 
 
 def _interpolate(value: float, points: tuple[tuple[float, float], ...]) -> float:
@@ -69,11 +95,10 @@ def calculate_energy_weather(
         return None
     if any(warning.level not in (1, 2, 3, 4) for warning in warnings):
         raise ValueError("invalid DWD warning level")
-    if any(
-        warning.event not in ("wind", "water", "snow", "ice", "other")
+    categories = {
+        warning.event.casefold(): WARNING_EVENTS.get(warning.event.casefold())
         for warning in warnings
-    ):
-        raise ValueError("unclassified DWD warning")
+    }
     if any(
         interval.start.utcoffset() is None
         or interval.end.utcoffset() is None
@@ -111,14 +136,25 @@ def calculate_energy_weather(
     solar_score = _interpolate(solar, ((0, 0), (10, 25), (25, 50), (50, 75), (75, 100)))
     score = round(0.4 * wind_score + 0.4 * solar_score + 0.2 * risk)
 
-    wind_warnings = [w for w in warnings if w.event == "wind" and w.level >= 2]
-    water_warnings = [w for w in warnings if w.event == "water" and w.level >= 2]
+    wind_warnings = [
+        w for w in warnings if categories[w.event.casefold()] == "wind" and w.level >= 2
+    ]
+    water_warnings = [
+        w
+        for w in warnings
+        if categories[w.event.casefold()] == "water" and w.level >= 2
+    ]
     wind_regions = {w.region for w in wind_warnings if w.region is not None}
     water_regions = {w.region for w in water_warnings if w.region is not None}
     storm = any(w.level >= 3 for w in wind_warnings) or len(wind_regions) >= 3
     flood = any(w.level >= 3 for w in water_warnings) or len(water_regions) >= 5
-    snow = any(w.event == "snow" and w.level >= 3 for w in warnings)
-    ice = any(w.event == "ice" and w.level >= 3 for w in warnings)
+    snow = any(
+        categories[w.event.casefold()] == "snow" and w.level >= 3 for w in warnings
+    )
+    ice = any(
+        categories[w.event.casefold()] == "ice" and w.level >= 3 for w in warnings
+    )
+    unclassified = any(category is None for category in categories.values())
     unknown_risk = (not storm and any(w.region is None for w in wind_warnings)) or (
         not flood and any(w.region is None for w in water_warnings)
     )
@@ -150,6 +186,8 @@ def calculate_energy_weather(
                 break
     if sum((storm, flood, snow, ice)) >= 2:
         state = "multi_event"
+    elif unclassified:
+        state = None
     elif unknown_risk:
         state = None
     elif storm:
@@ -172,4 +210,31 @@ def calculate_energy_weather(
         state = "solar_low"
     else:
         state = "normal"
-    return EnergyWeather(state, score, wind, solar, current.renewable_share, risk)
+    active_events = tuple(
+        event
+        for event, active in (
+            ("storm_risk", storm),
+            ("flood_risk", flood),
+            ("snow_risk", snow),
+            ("ice_risk", ice),
+            ("dark_doldrum", dark is True),
+            ("high_wind", high_wind),
+            ("solar_high", solar_high),
+            ("solar_low", solar_low),
+        )
+        if active
+    )
+    if sum((storm, flood, snow, ice)) >= 2:
+        active_events = ("multi_event", *active_events)
+    if not active_events and state == "normal":
+        active_events = ("normal",)
+    return EnergyWeather(
+        state=state,
+        score=score,
+        wind_percent=wind,
+        solar_percent=solar,
+        renewable_share=current.renewable_share,
+        risk_score=risk,
+        active_events=active_events,
+        diagnostic_reason=("unclassified_warning_event" if unclassified else None),
+    )
