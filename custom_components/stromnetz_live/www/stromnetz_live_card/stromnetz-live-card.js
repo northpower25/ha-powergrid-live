@@ -34,6 +34,20 @@ const LABELS = {
   price_today_max: ["Tagesmaximum", "mdi:arrow-collapse-up"],
   powergrid_signal: ["Stromampel (experimentell)", "mdi:traffic-light"],
   grid_stress_index: ["Experimental Grid Stress Index", "mdi:gauge"],
+  renewables_generation: ["Erneuerbare", "mdi:leaf"],
+  wind_generation: ["Wind", "mdi:weather-windy"],
+  solar_generation: ["Solar", "mdi:white-balance-sunny"],
+  fossil_generation: ["Fossil (Untergrenze)", "mdi:factory"],
+  geothermal_generation: ["Geothermie", "mdi:earth"],
+  geothermal_share_generation: ["Geothermie Anteil", "mdi:earth"],
+  nuclear_generation: ["Kernkraft", "mdi:atom"],
+  nuclear_share_generation: ["Kernkraft Anteil", "mdi:atom"],
+  oil_generation: ["Öl", "mdi:oil"],
+  oil_share_generation: ["Öl Anteil", "mdi:oil"],
+  coal_gas_generation: ["Kohlegas", "mdi:fire"],
+  coal_gas_share_generation: ["Kohlegas Anteil", "mdi:fire"],
+  waste_generation: ["Abfall", "mdi:delete"],
+  waste_share_generation: ["Abfall Anteil", "mdi:delete"],
   gas_generation: ["Gas", "mdi:fire"],
   gas_share_generation: ["Gas Anteil", "mdi:fire"],
   lignite_generation: ["Braunkohle", "mdi:factory"],
@@ -49,6 +63,31 @@ const LABELS = {
   other_generation: ["Sonstige", "mdi:flash"],
   other_share_generation: ["Sonstige Anteil", "mdi:flash"],
 };
+
+const MIX_GROUPS = [
+  ["Erneuerbare", [
+    ["renewables_generation", "renewables_share_generation"],
+    ["wind_generation", "wind_share_generation"],
+    ["solar_generation", "solar_share_generation"],
+    ["hydro_generation", "hydro_share_generation"],
+    ["biomass_generation", "biomass_share_generation"],
+    ["geothermal_generation", "geothermal_share_generation"],
+  ]],
+  ["Fossile Erzeugung (Untergrenze)", [
+    ["fossil_generation", "fossil_share_generation"],
+    ["gas_generation", "gas_share_generation"],
+    ["oil_generation", "oil_share_generation"],
+    ["lignite_generation", "lignite_share_generation"],
+    ["hard_coal_generation", "hard_coal_share_generation"],
+    ["coal_gas_generation", "coal_gas_share_generation"],
+  ]],
+  ["Weitere Erzeugung", [
+    ["nuclear_generation", "nuclear_share_generation"],
+    ["pumped_storage_generation", "pumped_storage_share_generation"],
+    ["waste_generation", "waste_share_generation"],
+    ["other_generation", "other_share_generation"],
+  ]],
+];
 
 class StromnetzLiveCard extends HTMLElement {
   constructor() {
@@ -312,6 +351,7 @@ class StromnetzLiveCard extends HTMLElement {
       h2 { margin:0 0 6px; font-size:1.25rem; }
       p { color:var(--secondary-text-color); line-height:1.4; margin:4px 0 16px; }
       .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:10px; }
+      .mix-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
       .tile { display:grid; grid-template-columns:28px 1fr; gap:4px 8px; align-items:center;
         text-align:left; color:inherit; border:1px solid var(--divider-color);
         border-radius:14px; padding:14px; background:var(--secondary-background-color);
@@ -400,12 +440,23 @@ class StromnetzLiveCard extends HTMLElement {
           "renewables_share_generation", "day_ahead_price", "day_ahead_price_next_interval",
           ...(mode === "energy_center" ? ["powergrid_signal", "grid_stress_index"] : [])]
       : mode === "mix"
-        ? ["renewables_share_generation", "renewables_share_load", "calculated_renewables_share_load", "renewables_share_load_delta", "carbon_intensity", "wind_share_generation", "solar_share_generation", "fossil_share_generation",
-           ...["gas", "lignite", "hard_coal", "biomass", "hydro", "pumped_storage", "other"].flatMap((key) => [`${key}_generation`, `${key}_share_generation`])]
+        ? ["renewables_share_load", "calculated_renewables_share_load", "renewables_share_load_delta", "carbon_intensity"]
         : ["day_ahead_price", "day_ahead_price_next_interval",
            ...(mode === "market" ? ["price_next_cheapest_hour", "price_next_cheapest_3h_start",
              "price_next_expensive_hour", "price_current_rank", "price_today_min", "price_today_max"] : [])];
-    if (mode === "mix") card.append(this.node("p", "", "Wind und Solar sind Teil der Erneuerbaren; Anteile nicht addieren. Der EE-Anteil an der Last ist kein Haushaltsstrommix. Die berechnete Quote nutzt die EE-Erzeugungsquote des Anbieters; die Differenz wird in Prozentpunkten angegeben. CO₂ bezieht sich nur auf klassifizierte öffentliche Erzeugung ohne Importe. Fossil zeigt nur eindeutig fossile Reihen und ist eine Untergrenze."));
+    if (mode === "mix") {
+      card.append(this.node("p", "", "Links Leistung in MW, rechts Anteil an der öffentlichen Erzeugung. Erneuerbare MW werden aus der Anbieterquote berechnet und können gerundet sein. Fossil umfasst nur eindeutig fossile Reihen und ist eine Untergrenze; Kernkraft ist nicht fossil. Pumpspeicher und gemischte Reihen sind separat ausgewiesen. Anteile nicht addieren."));
+      for (const [title, rows] of MIX_GROUPS) {
+        card.append(this.node("h3", "", title));
+        for (const [power, share] of rows) {
+          const row = this.node("div", "mix-row");
+          row.append(this.tile(power), this.tile(share));
+          card.append(row);
+        }
+      }
+      card.append(this.node("h3", "", "Weitere Kennzahlen"));
+      card.append(this.node("p", "", "Der EE-Anteil an der Last ist kein Haushaltsstrommix. Die berechnete Quote nutzt die EE-Erzeugungsquote des Anbieters; die Differenz wird in Prozentpunkten angegeben. CO₂ bezieht sich nur auf klassifizierte öffentliche Erzeugung ohne Importe."));
+    }
     if (mode === "market") card.append(this.node("p", "", "DE-LU Day-Ahead-Börsenpreise, keine Haushalts-Endpreise. Lücken bedeuten fehlende Daten. Die Analysewerte sind keine Handlungsempfehlungen."));
     if (mode === "market") this.negativeWindow(card);
     const grid = this.node("div", "grid");

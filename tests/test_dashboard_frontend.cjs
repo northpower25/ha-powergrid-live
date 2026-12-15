@@ -49,6 +49,32 @@ test("fossil tile identifies its value as a lower bound", () => {
   assert.ok(texts.includes("Fossil (Untergrenze)"));
 });
 
+test("mix rows keep power and share paired in their correct groups", () => {
+  const card = makeCard();
+  const root = { children: [], replaceChildren() { this.children = []; }, append(...nodes) { this.children.push(...nodes); } };
+  card.shadowRoot = root;
+  card.config = { mode: "mix", entities: {} };
+  card._hass = { states: {} };
+  card.node = (tag, className, text) => ({
+    tag, className, text, children: [],
+    append(...nodes) { this.children.push(...nodes); },
+  });
+  card.tile = (key) => ({ key });
+  card.render();
+  const nodes = root.children[1].children;
+  const titles = nodes.filter((node) => node.tag === "h3").map((node) => node.text);
+  assert.deepEqual(titles, ["Erneuerbare", "Fossile Erzeugung (Untergrenze)", "Weitere Erzeugung", "Weitere Kennzahlen"]);
+  const rows = nodes.filter((node) => node.className === "mix-row").map((node) => node.children.map((child) => child.key));
+  assert.deepEqual(rows.slice(0, 3), [
+    ["renewables_generation", "renewables_share_generation"],
+    ["wind_generation", "wind_share_generation"],
+    ["solar_generation", "solar_share_generation"],
+  ]);
+  assert.deepEqual(rows[6], ["fossil_generation", "fossil_share_generation"]);
+  assert.deepEqual(rows[12], ["nuclear_generation", "nuclear_share_generation"]);
+  assert.ok(rows.every(([power, share]) => power.endsWith("_generation") && share.endsWith("_share_generation")));
+});
+
 test("market data reloads when the source status changes", () => {
   const card = makeCard();
   card.config = {

@@ -152,6 +152,7 @@ async def async_setup_entry(
         MixSensor(coordinator, entry.entry_id, key, share)
         for key in MIX_SERIES
         for share in (False, True)
+        if not (share and key in ("wind", "solar"))
     )
     entities.extend(
         SourceDiagnostic(coordinator, entry.entry_id, source, kind)
@@ -184,6 +185,8 @@ SENSOR_NAMES = {
     "grid_frequency_deviation": "Netzfrequenz Abweichung",
     "grid_frequency_updated": "Netzfrequenz Messzeit",
     "generation_total": "Erzeugung Gesamt",
+    "renewables_generation": "Erneuerbare Erzeugung berechnet",
+    "fossil_generation": "Eindeutig fossile Erzeugung (Untergrenze)",
     "renewables_share_generation": "Erneuerbare Anteil Erzeugung",
     "renewables_share_load": "Erneuerbare Anteil Last",
     "wind_share_generation": "Wind Anteil Erzeugung",
@@ -244,6 +247,13 @@ CARBON_FACTORS = {
 NEGATIVE_WINDOW_NAME = "Negatives Preisfenster"
 
 MIX_SERIES = {
+    "wind": ("Wind", ("wind_onshore", "wind_offshore")),
+    "solar": ("Solar", ("solar",)),
+    "geothermal": ("Geothermie", ("geothermal",)),
+    "nuclear": ("Kernkraft", ("nuclear",)),
+    "oil": ("Öl", ("fossil_oil",)),
+    "coal_gas": ("Kohlegas", ("fossil_coal_derived_gas",)),
+    "waste": ("Abfall", ("waste",)),
     "gas": ("Gas", ("fossil_gas",)),
     "lignite": ("Braunkohle", ("fossil_brown_coal_lignite",)),
     "hard_coal": ("Steinkohle", ("fossil_hard_coal",)),
@@ -257,6 +267,7 @@ MIX_NAMES = {
     f"{key}_{'share_generation' if share else 'generation'}": name
     for key, (name, _) in MIX_SERIES.items()
     for share in (False, True)
+    if not (share and key in ("wind", "solar"))
 }
 
 FLOW_SENSOR_NAMES = {
@@ -817,7 +828,12 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             self._attr_native_unit_of_measurement = UnitOfFrequency.HERTZ
             self._attr_device_class = SensorDeviceClass.FREQUENCY
             self._attr_state_class = SensorStateClass.MEASUREMENT
-        elif key in ("load", "generation_total"):
+        elif key in (
+            "load",
+            "generation_total",
+            "renewables_generation",
+            "fossil_generation",
+        ):
             self._attr_native_unit_of_measurement = UnitOfPower.MEGA_WATT
             self._attr_device_class = SensorDeviceClass.POWER
             self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -889,13 +905,19 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
         total = sum(values.values())
         if self.key == "generation_total":
             return round(total, 3)
+        if self.key == "fossil_generation":
+            return round(sum(values.get(key, 0) for key in FOSSIL), 3)
         if total <= 0:
             return None
-        if self.key == "renewables_share_generation":
+        if self.key in ("renewables_share_generation", "renewables_generation"):
             share = data.generation.renewable_share_generation
             timestamp = next(iter(data.generation.series.values()))[-1].timestamp
             if share and share[-1].timestamp == timestamp:
-                return share[-1].value
+                return (
+                    round(total * share[-1].value / 100, 3)
+                    if self.key == "renewables_generation"
+                    else share[-1].value
+                )
             if values.get("waste", 0) or values.get("others", 0):
                 return None
             selected = RENEWABLE
@@ -905,7 +927,10 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             selected = frozenset({"wind_onshore", "wind_offshore"})
         else:
             selected = frozenset({"solar"})
-        return round(sum(values.get(key, 0) for key in selected) * 100 / total, 2)
+        selected_total = sum(values.get(key, 0) for key in selected)
+        if self.key == "renewables_generation":
+            return round(selected_total, 3)
+        return round(selected_total * 100 / total, 2)
 
     @property
     def available(self) -> bool:
@@ -960,7 +985,7 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             timestamps = [p[-1].timestamp for p in model.series.values() if p]
             if timestamps:
                 attributes["data_timestamp"] = max(timestamps).isoformat()
-            if self.key == "fossil_share_generation":
+            if self.key in ("fossil_share_generation", "fossil_generation"):
                 attributes["classification"] = "confirmed_fossil_lower_bound"
                 attributes["included_series"] = sorted(FOSSIL)
                 attributes["excluded_ambiguous_series"] = sorted(

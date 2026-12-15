@@ -314,11 +314,10 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.sidebar_title == "Stromnetz Live"
         assert panel.config["_panel_custom"]["module_url"] == MODULE_URL
-        assert len(panel.config["dashboard"]["views"]) == 12
+        assert len(panel.config["dashboard"]["views"]) == 11
         views = panel.config["dashboard"]["views"]
         assert [view["path"] for view in views] == [
             "energy-center",
-            "overview",
             "mix",
             "frequency",
             "market",
@@ -330,9 +329,9 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
             "energy-weather",
             "sustainability",
         ]
-        assert views[2]["cards"][2]["type"] == "statistics-graph"
-        assert views[2]["cards"][2]["days_to_show"] == 7
-        assert len(views[6]["cards"][1]["entities"]) == 14
+        assert views[1]["cards"][2]["type"] == "statistics-graph"
+        assert views[1]["cards"][2]["days_to_show"] == 7
+        assert len(views[5]["cards"][1]["entities"]) == 14
         weather = hass.states.get("sensor.stromnetz_live_energy_weather_state")
         agsi = hass.states.get("sensor.stromnetz_live_agsi_status")
         assert weather is not None and weather.state == "unknown"
@@ -707,6 +706,8 @@ async def test_sensor_platform_exposes_live_states_and_unloads(
             "grid_frequency": ("frequency", "Hz"),
             "grid_frequency_deviation": ("frequency", "Hz"),
             "generation_total": ("power", "MW"),
+            "renewables_generation": ("power", "MW"),
+            "fossil_generation": ("power", "MW"),
             "load": ("power", "MW"),
             "renewables_share_generation": (None, "%"),
             "renewables_share_load": (None, "%"),
@@ -718,7 +719,8 @@ async def test_sensor_platform_exposes_live_states_and_unloads(
         }
         for key in MIX_SERIES:
             expected_metadata[f"{key}_generation"] = ("power", "MW")
-            expected_metadata[f"{key}_share_generation"] = (None, "%")
+            if key not in ("wind", "solar"):
+                expected_metadata[f"{key}_share_generation"] = (None, "%")
         for key, (device_class, unit) in expected_metadata.items():
             state = hass.states.get(f"sensor.stromnetz_live_{key}")
             assert state is not None
@@ -1051,11 +1053,23 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
         assert value("wind_share_generation") == 15.38
         assert value("solar_share_generation") == 7.69
         assert value("renewables_share_generation") == 51
+        assert value("renewables_generation") == 6.63
+        assert value("fossil_generation") == 5
         assert value("fossil_share_generation") == 38.46
 
+        coordinator.data = replace(
+            data,
+            generation=replace(data.generation, renewable_share_generation=()),
+        )
+        assert value("renewables_generation") == 7
+        values["waste"] = (DataPoint(timestamp, 1),)
+        assert value("renewables_generation") is None
+        coordinator.data = data
         values["waste"] = (DataPoint(timestamp, 1),)
         values["others"] = (DataPoint(timestamp, 1),)
         assert value("fossil_share_generation") == 33.33
+        assert value("fossil_generation") == 5
+        assert value("renewables_generation") == 7.65
         fossil = StromnetzSensor(coordinator, "entry", "fossil_share_generation")
         assert fossil.extra_state_attributes["classification"] == (
             "confirmed_fossil_lower_bound"
@@ -1069,10 +1083,13 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
         values["unexpected"] = (DataPoint(timestamp, 1),)
         assert value("generation_total") is None
         assert value("fossil_share_generation") is None
+        assert value("fossil_generation") is None
+        assert value("renewables_generation") is None
         del values["unexpected"]
         values["waste_renewable"] = (DataPoint(timestamp, 1),)
         assert value("generation_total") is None
         assert value("fossil_share_generation") is None
+        assert value("renewables_generation") is None
         del values["waste_renewable"]
         del values["fossil_gas"]
         assert value("fossil_share_generation") is None
@@ -1151,9 +1168,13 @@ async def test_experimental_sensors_reject_missing_and_stale_inputs(
         index = ExperimentalSensor(coordinator, "entry", "grid_stress_index", {})
         gas = MixSensor(coordinator, "entry", "gas", False)
         water = MixSensor(coordinator, "entry", "hydro", True)
+        wind = MixSensor(coordinator, "entry", "wind", False)
+        nuclear = MixSensor(coordinator, "entry", "nuclear", False)
         assert traffic.native_value == "YELLOW"
         assert index.native_value is None
         assert gas.native_value == 1
+        assert wind.native_value == 2
+        assert nuclear.native_value is None
         assert water.native_value == round(200 / len(series), 2)
         assert traffic.extra_state_attributes["calculation_model"] == "experimental"
         assert index.extra_state_attributes["calculation_version"] == 2
@@ -1170,6 +1191,8 @@ async def test_experimental_sensors_reject_missing_and_stale_inputs(
         assert index.native_value is None
         series.pop("fossil_gas")
         assert gas.native_value is None
+        series["wind_onshore"] = (DataPoint(timestamp - timedelta(minutes=15), 1),)
+        assert wind.native_value is None
         assert MixSensor(coordinator, "entry", "biomass", False).native_value == 1
         assert water.native_value is None
 
@@ -1457,6 +1480,17 @@ def test_dashboard_has_an_opt_in_physical_flows_view() -> None:
     disabled = dashboard_config(ids, "entry")
     enabled = dashboard_config(ids, "entry", include_flows=True)
     assert all(view["path"] != "flows" for view in disabled["views"])
+    assert all(view["path"] != "overview" for view in enabled["views"])
+    assert disabled["views"][0]["cards"][1]["entities"] == [
+        ids["load"],
+        ids["generation_total"],
+    ]
+    assert enabled["views"][0]["cards"][1]["entities"] == [
+        ids["load"],
+        ids["generation_total"],
+        ids["import_total"],
+        ids["export_total"],
+    ]
     flows = next(view for view in enabled["views"] if view["path"] == "flows")
     assert flows["title"] == "Stromflüsse"
     assert len(flows["cards"][1]["entities"]) == 4

@@ -9,7 +9,7 @@ Der tatsächliche Umbruch hängt von HA-Theme, Sprache und Displaybreite ab.
 ```text
 ┌──────────────────────┐
 │ Stromnetz Live       │
-│ Übersicht  Mix  Netz ›│
+│ Energiezentrale Mix › │
 ├──────────────────────┤
 │ Netzfrequenz         │
 │ 50,009 Hz            │
@@ -34,7 +34,7 @@ Der tatsächliche Umbruch hängt von HA-Theme, Sprache und Displaybreite ab.
 ```text
 ┌──────────────────────────────────────────┐
 │ Stromnetz Live                           │
-│ Übersicht | Strommix | Netz | Markt | … │
+│ Energiezentrale | Strommix | Netz | …  │
 ├─────────────────────┬────────────────────┤
 │ Netzfrequenz        │ Abweichung         │
 │ 50,009 Hz           │ 0,009 Hz           │
@@ -54,7 +54,7 @@ Der tatsächliche Umbruch hängt von HA-Theme, Sprache und Displaybreite ab.
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │ Stromnetz Live                                              │
-│ Übersicht | Strommix | Netzfrequenz | Markt | Systemstatus │
+│ Energiezentrale | Strommix | Netzfrequenz | Markt | …      │
 ├──────────────────────────────────┬──────────────────────────┤
 │ Kennzahlen                       │ Historie 24 Stunden     │
 │ Frequenz     Last     Erzeugung  │  ╱╲_____╱╲____╱╲      │
