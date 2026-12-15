@@ -463,7 +463,7 @@ async def test_recorder_compiles_measurements_including_negative_price(
             result["sensor.stromnetz_live_day_ahead_price_next_interval"]["stat"][
                 "mean"
             ]
-            == -3.4
+            == pytest.approx(-3.4)
         )
         assert "sensor.stromnetz_live_price_status" not in result
         assert "sensor.stromnetz_live_price_last_success" not in result
@@ -578,6 +578,7 @@ async def test_sensor_platform_exposes_live_states_and_unloads(
             "generation_total": ("power", "MW"),
             "load": ("power", "MW"),
             "renewables_share_generation": (None, "%"),
+            "renewables_share_load": (None, "%"),
             "wind_share_generation": (None, "%"),
             "solar_share_generation": (None, "%"),
             "fossil_share_generation": (None, "%"),
@@ -682,6 +683,43 @@ async def test_fossil_share_from_live_category_snapshot(hass: HomeAssistant) -> 
             "others",
             "waste",
         ]
+
+
+async def test_renewable_load_share_uses_its_own_timestamp(hass: HomeAssistant) -> None:
+    client, _ = _mock_api_client()
+    coordinator = StromnetzLiveCoordinator(hass, client)
+    data = _make_data()
+    assert data.generation is not None
+    timestamp = NOW - timedelta(minutes=15)
+    coordinator.data = replace(
+        data,
+        generation=replace(
+            data.generation,
+            series={},
+            renewable_share_load=(DataPoint(timestamp, 112.5),),
+        ),
+    )
+    sensor = StromnetzSensor(coordinator, "entry", "renewables_share_load")
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow", return_value=NOW
+    ):
+        assert sensor.native_value == 112.5
+        assert sensor.extra_state_attributes["data_timestamp"] == timestamp.isoformat()
+        assert sensor.extra_state_attributes["source"] == "Energy-Charts.info"
+        assert sensor.extra_state_attributes["data_age"] == 900
+        assert sensor.extra_state_attributes["valid_until"] == (
+            timestamp + timedelta(hours=3)
+        ).isoformat()
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=timestamp + timedelta(hours=3, seconds=1),
+    ):
+        assert sensor.native_value is None
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=timestamp - timedelta(seconds=1),
+    ):
+        assert sensor.native_value is None
 
 
 async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:

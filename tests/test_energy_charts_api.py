@@ -202,6 +202,47 @@ async def test_invalid_renewable_share_is_reported_without_losing_power() -> Non
         assert generation.renewable_share_error
 
 
+async def test_renewable_load_share_preserves_values_above_100() -> None:
+    response = _sample_response("generation.json")
+    response["series"].append(
+        {
+            "id": "renewable_share_of_load",
+            "name": "Renewable share of load",
+            "unit": "%",
+        }
+    )
+    response["data"][0]["values"]["renewable_share_of_load"] = 0
+    response["data"][1]["values"]["renewable_share_of_load"] = 112.5
+    generation = GenerationData.from_response(response, retrieved_at=RETRIEVED_AT)
+    assert [point.value for point in generation.renewable_share_load] == [0, 112.5]
+    assert "renewable_share_of_load" not in generation.series
+    assert generation.renewable_share_load_error is None
+
+    missing = GenerationData.from_response(
+        _sample_response("generation.json"), retrieved_at=RETRIEVED_AT
+    )
+    assert not missing.renewable_share_load
+    assert missing.renewable_share_load_error
+
+    for mode in ("unit", "negative", "nan"):
+        invalid = _sample_response("generation.json")
+        invalid["series"].append(
+            {
+                "id": "renewable_share_of_load",
+                "name": "Renewable share of load",
+                "unit": "MW" if mode == "unit" else "%",
+            }
+        )
+        invalid["data"][1]["values"]["renewable_share_of_load"] = (
+            -1 if mode == "negative" else float("nan") if mode == "nan" else 10
+        )
+        generation = GenerationData.from_response(invalid, retrieved_at=RETRIEVED_AT)
+        assert not generation.renewable_share_load
+        assert generation.renewable_share_load_error
+        assert generation.series["solar"]
+        assert generation.load is not None
+
+
 async def test_timeout_is_reported_structurally() -> None:
     """Do not leak raw timeout details to consumers."""
     session = FakeSession([TimeoutError()])

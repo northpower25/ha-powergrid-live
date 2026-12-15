@@ -13,6 +13,14 @@ Deaktivierung sind dort ebenfalls möglich. Die A11-Live- und Rechteprüfung
 steht noch aus; Details und Speicherhinweise siehe
 [ENTSO-E-Stromflüsse](docs/ENTSOE_PHYSICAL_FLOWS.md).
 
+Der Sensor `sensor.stromnetz_live_renewables_share_load` zeigt die von
+Energy-Charts veröffentlichte Kennzahl „Renewable share of load“ in Prozent.
+Sie bezieht sich auf die Anbieterdefinition der deutschen Last, nicht auf den
+Strommix eines Haushalts. Die genaue Lastbilanz ist nicht vollständig
+dokumentiert; Werte über 100 % sind möglich. Fehlende, ungültige oder mehr als
+drei Stunden alte Werte sind nicht verfügbar. Es entsteht kein zusätzlicher
+API-Abruf.
+
 ## Analyse-Sensoren (Preisanalyse)
 
 Aus der Energy-Charts-Day-Ahead-Zeitreihe (DE-LU) berechnet das Modul `analysis.py` reine **Analysewerte**. Es gibt keine Handlungsempfehlungen; die Recommendation Engine bleibt deaktiviert. Alle Zeiten erscheinen in der Home-Assistant-Lokalzeit.

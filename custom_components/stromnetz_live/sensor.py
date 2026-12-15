@@ -134,6 +134,7 @@ SENSOR_NAMES = {
     "grid_frequency_updated": "Netzfrequenz Messzeit",
     "generation_total": "Erzeugung Gesamt",
     "renewables_share_generation": "Erneuerbare Anteil Erzeugung",
+    "renewables_share_load": "Erneuerbare Anteil Last",
     "wind_share_generation": "Wind Anteil Erzeugung",
     "solar_share_generation": "Solar Anteil Erzeugung",
     "fossil_share_generation": "Eindeutig fossiler Anteil Erzeugung (Untergrenze)",
@@ -307,7 +308,7 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             self._attr_native_unit_of_measurement = UnitOfPower.MEGA_WATT
             self._attr_device_class = SensorDeviceClass.POWER
             self._attr_state_class = SensorStateClass.MEASUREMENT
-        elif "share_generation" in key:
+        elif "share_generation" in key or key == "renewables_share_load":
             self._attr_native_unit_of_measurement = PERCENTAGE
             self._attr_state_class = SensorStateClass.MEASUREMENT
         else:
@@ -364,6 +365,11 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             return next_point.value
         if data.generation is None:
             return None
+        if self.key == "renewables_share_load":
+            share = data.generation.renewable_share_load
+            if not share or not _fresh(share[-1].timestamp, now, POWER_MAX_AGE):
+                return None
+            return share[-1].value
         values = _generation_values(data.generation, now)
         if values is None:
             return None
@@ -409,7 +415,11 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             points = ()
         else:
             model = data.generation
-            points = ()
+            points = (
+                model.renewable_share_load
+                if model and self.key == "renewables_share_load"
+                else ()
+            )
         if model is None:
             return {}
         attributes: dict[str, Any] = {
@@ -419,7 +429,21 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
         }
         if points:
             attributes["data_timestamp"] = points[-1].timestamp.isoformat()
-        if isinstance(model, GenerationData) and model.series:
+        if self.key == "renewables_share_load" and isinstance(model, GenerationData):
+            attributes["source_type"] = "api"
+            attributes["source_license"] = model.source.license
+            attributes["last_update"] = model.source.retrieved_at.isoformat()
+            if points:
+                age = (dt_util.utcnow() - points[-1].timestamp).total_seconds()
+                attributes["data_age"] = age if age >= 0 else None
+                attributes["valid_until"] = (
+                    points[-1].timestamp + POWER_MAX_AGE
+                ).isoformat()
+        if (
+            isinstance(model, GenerationData)
+            and model.series
+            and self.key != "renewables_share_load"
+        ):
             timestamps = [p[-1].timestamp for p in model.series.values() if p]
             if timestamps:
                 attributes["data_timestamp"] = max(timestamps).isoformat()

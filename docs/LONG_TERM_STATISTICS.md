@@ -17,6 +17,7 @@ kann IDs bei Konflikten oder nach Umbenennung ändern.
 | `grid_frequency_updated` | – | `timestamp` | – | Ja | Nein |
 | `generation_total` | `measurement` | `power` | `MW` | Ja | Ja |
 | `renewables_share_generation` | `measurement` | – | `%` | Ja | Ja |
+| `renewables_share_load` | `measurement` | – | `%` | Ja | Ja |
 | `wind_share_generation` | `measurement` | – | `%` | Ja | Ja |
 | `solar_share_generation` | `measurement` | – | `%` | Ja | Ja |
 | `fossil_share_generation` | `measurement` | – | `%` | Ja | Ja |
