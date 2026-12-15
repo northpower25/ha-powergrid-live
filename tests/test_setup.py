@@ -30,11 +30,13 @@ from custom_components.stromnetz_live.analysis import analyze_prices
 from custom_components.stromnetz_live.const import DOMAIN
 from custom_components.stromnetz_live.coordinator import StromnetzLiveCoordinator
 from custom_components.stromnetz_live.dashboard import (
+    DIAGNOSTICS,
     MODULE_URL,
     STORE_KEY,
     URL_PATH,
     async_setup_dashboard,
     async_unload_dashboard,
+    dashboard_config,
 )
 from custom_components.stromnetz_live.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -43,22 +45,28 @@ from custom_components.stromnetz_live.energy_charts_api import (
     EnergyChartsClient,
     EnergyChartsClientError,
 )
+from custom_components.stromnetz_live.entsoe_api import COUNTRY_KEYS, NEIGHBOR_AREAS
 from custom_components.stromnetz_live.models import (
     DataPoint,
     EnergyChartsData,
     FrequencyData,
     GenerationData,
+    PhysicalFlowsData,
+    PhysicalFlowSeries,
     PriceData,
+    SourceInfo,
 )
 from custom_components.stromnetz_live.sensor import (
     ANALYSIS_NAMES,
     EXPERIMENTAL_NAMES,
+    FLOW_SENSOR_NAMES,
     MIX_NAMES,
     MIX_SERIES,
     REQUIRED,
     SENSOR_NAMES,
     ExperimentalSensor,
     MixSensor,
+    PhysicalFlowSensor,
     StromnetzSensor,
     analysis_attributes,
 )
@@ -507,7 +515,7 @@ async def test_coordinator_fails_only_when_all_sources_fail(
     ):
         source.side_effect = EnergyChartsClientError("source", "offline")
 
-    with pytest.raises(UpdateFailed, match="All Energy-Charts sources failed"):
+    with pytest.raises(UpdateFailed, match="All configured data sources failed"):
         await coordinator._async_update_data()
 
     assert coordinator.data is not None
@@ -857,6 +865,228 @@ async def test_indicator_options_validate_in_ha(hass: HomeAssistant) -> None:
     assert entry.options["signal_yellow_share"] == 20
 
 
+async def test_user_flow_accepts_entsoe_token_and_applies_it(
+    hass: HomeAssistant,
+) -> None:
+    """Setup rejects an empty token and passes an accepted token to ENTSO-E."""
+    from custom_components.stromnetz_live.experimental import DEFAULTS
+
+    api_client, _ = _mock_api_client()
+    entsoe = AsyncMock()
+    entsoe.async_get_physical_flows.return_value = PhysicalFlowsData(
+        series={},
+        source=SourceInfo(
+            provider="ENTSO-E",
+            endpoint="/api?documentType=A11",
+            retrieved_at=NOW,
+            attribution="ENTSO-E",
+            license=None,
+        ),
+        errors={},
+    )
+    with (
+        patch(
+            "custom_components.stromnetz_live.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.stromnetz_live.coordinator.EnergyChartsClient",
+            return_value=api_client,
+        ),
+        patch(
+            "custom_components.stromnetz_live.coordinator.EntsoeClient",
+            return_value=entsoe,
+        ) as entsoe_class,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], user_input={"entsoe_enabled": True, "entsoe_token": " "}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] is not None
+        assert result["errors"]["base"] == "entsoe_token_required"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={"entsoe_enabled": True, "entsoe_token": "  first-token  "},
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.options["entsoe_token"] == "first-token"
+        entsoe_class.assert_called_with(None, "first-token")
+        entsoe.async_get_physical_flows.assert_awaited()
+        assert hass.states.get("sensor.stromnetz_live_import_fr") is not None
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={
+                **DEFAULTS,
+                "entsoe_enabled": True,
+                "entsoe_token": "second-token",
+            },
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        entsoe_class.assert_called_with(None, "second-token")
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_entsoe_options_require_and_store_opt_in_token(
+    hass: HomeAssistant,
+) -> None:
+    """ENTSO-E access is explicit and credentials are normalized on save."""
+    from custom_components.stromnetz_live.experimental import DEFAULTS
+
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    values: dict[str, Any] = {
+        **DEFAULTS,
+        "entsoe_enabled": True,
+        "entsoe_token": "",
+    }
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] is not None
+    assert result["errors"]["base"] == "entsoe_token_required"
+
+    values["entsoe_token"] = "  personal-token  "
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["entsoe_enabled"] is True
+    assert entry.options["entsoe_token"] == "personal-token"
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["data_schema"] is not None
+    assert "personal-token" not in repr(result["data_schema"].schema)
+    values.pop("entsoe_token")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["entsoe_token"] == "personal-token"
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    values["entsoe_token"] = "  replacement-token  "
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["entsoe_token"] == "replacement-token"
+
+    values["entsoe_enabled"] = False
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["entsoe_enabled"] is False
+    assert "entsoe_token" not in entry.options
+
+
+async def test_physical_flow_sensors_use_complete_common_intervals(
+    hass: HomeAssistant,
+) -> None:
+    """Totals include every neighbour and dependency uses the same interval."""
+    data = _make_data()
+    timestamp = NOW.astimezone(UTC) - timedelta(minutes=15)
+    assert data.generation is not None and data.generation.load is not None
+    flow_series = {
+        f"{direction}_{country}": PhysicalFlowSeries(
+            points=(DataPoint(timestamp, value),),
+            resolution=timedelta(minutes=15),
+        )
+        for country in COUNTRY_KEYS
+        for direction, value in (("import", 100), ("export", 20))
+    }
+    load = replace(data.generation.load, points=(DataPoint(timestamp, 1000),))
+    flows = PhysicalFlowsData(
+        series=flow_series,
+        source=SourceInfo(
+            "ENTSO-E Transparency Platform",
+            "/api?documentType=A11",
+            NOW,
+            "ENTSO-E Transparency Platform",
+            None,
+        ),
+        errors={},
+    )
+    coordinator = MagicMock()
+    coordinator.data = replace(data, load=load, flows=flows)
+    with patch(
+        "custom_components.stromnetz_live.sensor.dt_util.utcnow",
+        return_value=NOW,
+    ):
+        sensors = {
+            key: PhysicalFlowSensor(coordinator, "entry", key)
+            for key in FLOW_SENSOR_NAMES
+        }
+        assert sensors["import_total"].native_value == 900
+        assert sensors["export_total"].native_value == 180
+        assert sensors["net_import"].native_value == 720
+        assert sensors["net_export"].native_value == 0
+        assert sensors["import_dependency"].native_value == 72
+        assert sensors["import_fr"].native_value == 100
+        attributes = sensors["import_total"].extra_state_attributes
+        assert attributes["source_type"] == "api"
+        assert attributes["measurement_kind"] == "derived"
+        assert attributes["flow_type"] == "physical"
+        assert attributes["interval_seconds"] == 900
+        assert sensors["import_fr"].extra_state_attributes["measurement_kind"] == (
+            "measurement"
+        )
+        assert len(attributes["areas"]) == sum(map(len, NEIGHBOR_AREAS.values()))
+
+        incomplete = dict(flow_series)
+        incomplete.pop("export_lu")
+        coordinator.data = replace(
+            coordinator.data, flows=replace(flows, series=incomplete)
+        )
+        assert sensors["import_total"].native_value is None
+        assert sensors["import_fr"].native_value == 100
+        coordinator.data = replace(
+            coordinator.data,
+            load=replace(
+                load,
+                points=(
+                    DataPoint(timestamp + timedelta(minutes=15), 1000),
+                ),
+            ),
+        )
+        assert sensors["import_dependency"].native_value is None
+
+
+def test_dashboard_has_an_opt_in_physical_flows_view() -> None:
+    """The flows view uses registered entities and is absent when not enabled."""
+    ids = {
+        key: f"sensor.stromnetz_live_{key}"
+        for key in (
+            *SENSOR_NAMES,
+            *ANALYSIS_NAMES,
+            *EXPERIMENTAL_NAMES,
+            *MIX_NAMES,
+            *DIAGNOSTICS,
+            *FLOW_SENSOR_NAMES,
+            "flows_status",
+            "flows_last_success",
+            "negative_price_window",
+        )
+    }
+    disabled = dashboard_config(ids, "entry")
+    enabled = dashboard_config(ids, "entry", include_flows=True)
+    assert all(view["path"] != "flows" for view in disabled["views"])
+    flows = next(view for view in enabled["views"] if view["path"] == "flows")
+    assert flows["title"] == "Stromflüsse"
+    assert len(flows["cards"][1]["entities"]) == 4
+
+
 async def test_analysis_entities_expose_values_and_diagnostics(
     hass: HomeAssistant,
 ) -> None:
@@ -920,9 +1150,11 @@ async def test_analysis_entities_expose_values_and_diagnostics(
             assert state is not None
             for attribute in (
                 "source",
+                "source_type",
                 "last_update",
                 "data_age",
                 "confidence",
+                "measurement_kind",
                 "calculation_time",
                 "valid_until",
                 "price_zone",
@@ -933,11 +1165,15 @@ async def test_analysis_entities_expose_values_and_diagnostics(
             ):
                 assert attribute in state.attributes
             assert state.attributes["price_zone"] == "DE-LU"
+            assert state.attributes["source_type"] == "api"
+            assert state.attributes["measurement_kind"] == "derived"
             assert state.attributes["data_age"] == 3600
             assert state.attributes["confidence"] is None
             assert state.attributes["input_count"] == 96
             assert state.attributes["input_interval_minutes"] == 15
         assert window.attributes["last_update"] == rank.attributes["last_update"]
+        assert window.attributes["source_type"] == "api"
+        assert window.attributes["measurement_kind"] == "derived"
         assert window.attributes["data_age"] == 3600
         assert window.attributes["confidence"] is None
         assert "recommendation" not in str(rank.attributes).lower()

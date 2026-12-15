@@ -3,37 +3,47 @@
     "abort": {
       "already_configured": "Stromnetz Live ist bereits eingerichtet."
     },
+    "error": {
+      "entsoe_token_required": "Zum Aktivieren der ENTSO-E-Flüsse ist ein persönlicher API-Token erforderlich."
+    },
     "step": {
       "user": {
-        "description": "Richte die Integration ein. Sie ruft ohne Zugangsdaten Daten von Energy-Charts ab.",
-        "title": "Stromnetz Live einrichten"
-      },
-      "options": {
-        "error": {
-          "invalid_indicator_settings": "Die Grenzen oder Gewichte sind widersprüchlich. Bitte die Werte prüfen."
-        },
-        "step": {
-          "init": {
-            "title": "Experimentelle Indikatoren",
-            "description": "Eigene Orientierungswerte, keine Netzsicherheitsbewertung. Änderungen laden die Integration neu.",
-            "data": {
-              "signal_green_share": "Ampel: EE-Anteil Grün ab (%)",
-              "signal_yellow_share": "Ampel: EE-Anteil Gelb ab (%)",
-              "signal_median_factor": "Ampel: Faktor für Tagesmedian",
-              "load_low_mw": "Index: Last für 0 Punkte (MW)",
-              "load_high_mw": "Index: Last für 100 Punkte (MW)",
-              "frequency_high_hz": "Index: absolute Frequenzabweichung für 100 Punkte (Hz)",
-              "price_low": "Index: Preis für 0 Punkte (EUR/MWh)",
-              "price_high": "Index: Preis für 100 Punkte (EUR/MWh)",
-              "weight_load": "Index: Gewicht Last",
-              "weight_frequency": "Index: Gewicht Frequenz",
-              "weight_renewables": "Index: Gewicht EE-Anteil",
-              "weight_price": "Index: Gewicht Preis",
-              "stress_observation": "Index: Beobachtung ab",
-              "stress_high": "Index: Belastet ab",
-              "stress_critical": "Index: Kritisch ab"
-            }
-          }
+        "description": "Energy-Charts benötigt keine Zugangsdaten. ENTSO-E-Stromflüsse sind optional und benötigen einen persönlichen API-Token. Der Token wird beim Einrichten nicht auf Gültigkeit geprüft.",
+        "title": "Stromnetz Live einrichten",
+        "data": {
+          "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
+          "entsoe_token": "Persönlicher ENTSO-E-API-Token"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "invalid_indicator_settings": "Die Grenzen oder Gewichte sind widersprüchlich. Bitte die Werte prüfen.",
+      "entsoe_token_required": "Zum Aktivieren der ENTSO-E-Flüsse ist ein persönlicher API-Token erforderlich."
+    },
+    "step": {
+      "init": {
+        "title": "Datenquellen und experimentelle Indikatoren",
+        "description": "ENTSO-E-Flüsse sind optional. Token leer lassen, um einen vorhandenen Token beizubehalten; beim Deaktivieren wird er gelöscht. Der Token wird hier nicht auf Gültigkeit geprüft. Die Indikatoren sind keine Netzsicherheitsbewertung. Änderungen laden die Integration neu.",
+        "data": {
+          "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
+          "entsoe_token": "Persönlicher ENTSO-E-API-Token",
+          "signal_green_share": "Ampel: EE-Anteil Grün ab (%)",
+          "signal_yellow_share": "Ampel: EE-Anteil Gelb ab (%)",
+          "signal_median_factor": "Ampel: Faktor für Tagesmedian",
+          "load_low_mw": "Index: Last für 0 Punkte (MW)",
+          "load_high_mw": "Index: Last für 100 Punkte (MW)",
+          "frequency_high_hz": "Index: absolute Frequenzabweichung für 100 Punkte (Hz)",
+          "price_low": "Index: Preis für 0 Punkte (EUR/MWh)",
+          "price_high": "Index: Preis für 100 Punkte (EUR/MWh)",
+          "weight_load": "Index: Gewicht Last",
+          "weight_frequency": "Index: Gewicht Frequenz",
+          "weight_renewables": "Index: Gewicht EE-Anteil",
+          "weight_price": "Index: Gewicht Preis",
+          "stress_observation": "Index: Beobachtung ab",
+          "stress_high": "Index: Belastet ab",
+          "stress_critical": "Index: Kritisch ab"
         }
       }
     }

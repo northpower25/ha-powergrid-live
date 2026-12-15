@@ -6,6 +6,20 @@ Die Implementierung orientiert sich an der vom Auftraggeber am 14. Dezember 2026
 
 API-Basis: `https://api.energy-charts.info`. Es werden ausschließlich die v2-Endpunkte verwendet; weder Website-Interna noch Scraping oder eine zweite Datenquelle werden angesprochen.
 
+### Live-Prüfstand
+
+Am 14. Dezember 2026 wurden die drei verwendeten v2-Endpunkte angefragt:
+`/v2/frequency`, `/v2/public_power` und `/v2/price` (Gebotszone `DE-LU`).
+Keiner der Abrufe erreichte den Server: Die DNS-Auflösung von
+`api.energy-charts.info` schlug fehl (`curl: (6) Could not resolve host`).
+Daher wurden bei dieser Prüfung weder HTTP-Status noch Live-Daten, Aktualität,
+Lizenzfelder oder tatsächlich gelieferte Intervalle/Serien beobachtet. Die
+folgenden Verträge und Quellenangaben beschreiben die bereitgestellte
+OpenAPI-Spezifikation, nicht einen erfolgreichen Live-Nachweis. Vor der
+Release-Freigabe müssen die Abrufe in einer Umgebung mit funktionierendem DNS
+wiederholt und die tatsächlichen Antworten einschließlich Lizenz/Attribution,
+Datenalter, Intervall und Reihenabdeckung dokumentiert werden.
+
 - Rate-Limits gelten laut Spezifikation je öffentlicher Client-IP **und je Endpunkt**. Standard: 2 Anfragen pro Minute, Burst 4; Grenzwerte können dynamisch sinken. HTTP 429 liefert `Retry-After`. Der Client hält mindestens 31 Sekunden Abstand je Endpunkt, respektiert `Retry-After`, versucht bei temporären Fehlern begrenzt erneut und begrenzt die Laufzeit je HTTP-Versuch auf 20 Sekunden. HA aktualisiert den Coordinator alle fünf Minuten. Mehrere Installationen hinter derselben NAT-Adresse teilen möglicherweise Limits.
 - Alle Antwortzeitstempel sind ISO-8601 mit explizitem Offset und bezeichnen den Beginn des jeweiligen Intervalls. `generated_at` kennzeichnet die Antworterzeugung, nicht zwingend den Messzeitpunkt. `available_from`/`available_until` kennzeichnen verfügbare Daten. Zeitstempel müssen offset-aware sein; unbekannte Zeitzonen, unsortierte oder doppelte Zeilen und nicht endliche Zahlen werden abgelehnt.
 - `null` ist eine Datenlücke und wird nicht in null Watt/Hertz/Euro umgewandelt. Vollständig leere Antworten sind ein strukturierter Fehler. Null und negative **Messwerte** bleiben gültige Werte, soweit die Kennzahl sie zulässt.

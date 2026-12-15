@@ -13,6 +13,7 @@ Ein nativer Lovelace-Dashboard-Editor ist für dieses Panel nicht vorhanden.
 | Netzfrequenz | Messwert, Sollwert, Abweichung, Orientierungszonen und Verläufe |
 | Markt | aktuelle/nächste Preise, verfügbare Day-Ahead-Reihe heute/morgen und Preisverlauf |
 | Systemstatus | Diagnosen, letzte erfolgreiche Abrufe und verfügbares Datenalter |
+| Stromflüsse (optional) | Physikalischer Gesamt-/Nettofluss, Importabhängigkeit, ausgewählte Nachbarländer und Verlauf |
 
 Die genauen Grenzen, die Architektur, Ressourcenregistrierung, Migration und
 Leistungsaspekte sind in [docs/DASHBOARD_IMPLEMENTATION.md](docs/DASHBOARD_IMPLEMENTATION.md)
@@ -24,9 +25,10 @@ Empfehlungen, lokale Auswertungen und Karten bleiben zukünftige Themen; sie
 werden nicht dargestellt oder durch erfundene Daten ersetzt. Fehlende
 Messwerte und noch nicht veröffentlichte Preisintervalle bleiben unbekannt.
 
-Für Dashboard V2 sind zusätzlich die Ansichten Stromflüsse, Prognosen, Wetter,
-Nachhaltigkeit und Gasspeicher vorgesehen. Sie sind noch nicht implementiert
-und hängen von den Quellen- und Methodikfreigaben der
+Die Stromflussansicht ist optional implementiert und benötigt einen
+ENTSO-E-Token; API-/Nutzungsfreigabe bleibt ein offener Release-Gate. Für
+Dashboard V2 sind zusätzlich Prognosen, Wetter, Nachhaltigkeit und Gasspeicher
+vorgesehen. Diese Ansichten hängen von den Quellen- und Methodikfreigaben der
 [Roadmap](ROADMAP.md) ab. Mobile Nutzbarkeit sämtlicher Diagramme und
 Quellenangabe samt `last_update` für alle Sensoren sind noch zu prüfen und
 gegebenenfalls umzusetzen.

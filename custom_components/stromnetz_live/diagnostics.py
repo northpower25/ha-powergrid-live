@@ -89,5 +89,29 @@ async def async_get_config_entry_diagnostics(
             and coordinator.data.generation is not None
             else None
         ),
+        "physical_flows": (
+            {
+                "source": coordinator.data.flows.source.attribution,
+                "endpoint": coordinator.data.flows.source.endpoint,
+                "retrieved_at": coordinator.data.flows.source.retrieved_at.isoformat(),
+                "errors": dict(coordinator.data.flows.errors),
+                "series": {
+                    key: (
+                        {
+                            "timestamp": curve.points[-1].timestamp.isoformat(),
+                            "value": curve.points[-1].value,
+                            "interval_seconds": int(curve.resolution.total_seconds()),
+                        }
+                        if curve.points
+                        else None
+                    )
+                    for key, curve in coordinator.data.flows.series.items()
+                },
+            }
+            if coordinator is not None
+            and coordinator.data is not None
+            and coordinator.data.flows is not None
+            else None
+        ),
         "external_requests_enabled": True,
     }

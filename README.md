@@ -6,6 +6,13 @@ Eigenständige Home-Assistant-Integration für netz- und energiewirtschaftliche 
 
 **Entwicklungsstand:** Die Integration fragt Energy-Charts ab und stellt Sensoren für Frequenz, Erzeugung, Last und Day-Ahead-Preise, Preisanalyse-Sensoren (ohne Empfehlungen) sowie Diagnose bereit. Die Lastreihe wurde für das MVP mit dokumentierten Einschränkungen akzeptiert. Ein eigenes Sidebar-Panel wird bei erfolgreicher Einrichtung registriert; ein HACS-Release ist noch nicht veröffentlicht.
 
+ENTSO-E-Stromflüsse können optional bei der Einrichtung oder später unter
+**Einstellungen → Geräte & Dienste → Stromnetz Live → Konfigurieren**
+mit einem persönlichen API-Token aktiviert werden. Tokenwechsel und
+Deaktivierung sind dort ebenfalls möglich. Die A11-Live- und Rechteprüfung
+steht noch aus; Details und Speicherhinweise siehe
+[ENTSO-E-Stromflüsse](docs/ENTSOE_PHYSICAL_FLOWS.md).
+
 ## Analyse-Sensoren (Preisanalyse)
 
 Aus der Energy-Charts-Day-Ahead-Zeitreihe (DE-LU) berechnet das Modul `analysis.py` reine **Analysewerte**. Es gibt keine Handlungsempfehlungen; die Recommendation Engine bleibt deaktiviert. Alle Zeiten erscheinen in der Home-Assistant-Lokalzeit.
@@ -22,10 +29,13 @@ Aus der Energy-Charts-Day-Ahead-Zeitreihe (DE-LU) berechnet das Modul `analysis.
 Die Zeitsensoren haben die Device Class `timestamp`; Attribute `window_start`, `window_end` und `average_price` beschreiben das Fenster. Der Binary Sensor liefert `window_start`/`window_end` des laufenden bzw. nächsten negativen Fensters sowie `window_open_ended`, falls das Ende wegen einer Lücke oder noch nicht veröffentlichter Daten unbekannt ist. In diesem Fall ist `window_end` nur das Ende des letzten bekannten negativen Intervalls.
 
 **Diagnoseattribute** jeder Preisanalyse-Entität: `source`, `source_endpoint`,
-`last_update` (letzter erfolgreicher Abruf der verwendeten Daten), `data_age`
-(Sekunden seit diesem Abruf zum Berechnungszeitpunkt), `confidence`
-(derzeit unbekannt / `null`), `calculation_time`, `valid_until` und
-`price_zone`. `input_generated_at`, `input_interval_minutes`, `input_start`,
+`source_type` (`api`), `last_update` (letzter erfolgreicher Abruf der
+verwendeten Daten), `data_age` (Sekunden seit diesem Abruf zum
+Berechnungszeitpunkt), `confidence` (derzeit unbekannt / `null`),
+`measurement_kind` (`derived`), `calculation_time`, `valid_until` und
+`price_zone`. Die Analysewerte sind abgeleitete Werte aus der veröffentlichten
+Day-Ahead-Preisreihe, keine eigenständige Messung oder Prognose.
+`input_generated_at`, `input_interval_minutes`, `input_start`,
 `input_end` (exklusiv), `input_count` und `input_unit` beschreiben die
 verwendete Preisreihe. Anfang, Ende und Anzahl garantieren keine Lückenfreiheit.
 Bei einer in der Zukunft liegenden Abrufzeit ist `data_age` unbekannt.
@@ -91,6 +101,7 @@ Der tatsächliche Umfang hängt von Datenverfügbarkeit, Nutzungsrechten, räuml
 - [Release Notes v0.1.0-rc1](RELEASE_NOTES.md) · [Testanleitung](TESTING.md) · [Changelog](CHANGELOG.md)
 - [Dashboard-Implementierung](docs/DASHBOARD_IMPLEMENTATION.md) · [Langzeitstatistiken](docs/LONG_TERM_STATISTICS.md) · [Dashboard-Mockups](docs/DASHBOARD_SCREENSHOTS.md)
 - [Experimentelle Indikatoren](docs/EXPERIMENTAL_INDICATORS.md) · [Historie und Statistik](docs/HISTORY_AND_STATISTICS.md)
+- [ENTSO-E-Stromflüsse](docs/ENTSOE_PHYSICAL_FLOWS.md)
 - [Entwicklung](DEVELOPMENT.md) · [Mitwirken](CONTRIBUTING.md)
 
 Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für Daten, Marken und Inhalte Dritter gelten deren eigene Bedingungen.

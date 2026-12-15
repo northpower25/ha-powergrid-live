@@ -68,6 +68,23 @@ class SourceStatus:
 
 
 @dataclass(frozen=True, slots=True)
+class PhysicalFlowSeries:
+    """A non-interpolated physical-flow curve with its source resolution."""
+
+    points: tuple[DataPoint, ...]
+    resolution: timedelta
+
+
+@dataclass(frozen=True, slots=True)
+class PhysicalFlowsData:
+    """ENTSO-E physical border flow series, grouped by country and direction."""
+
+    series: Mapping[str, PhysicalFlowSeries]
+    source: SourceInfo
+    errors: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
 class EnergyChartsData:
     """Validated observations available to integration consumers."""
 
@@ -76,6 +93,7 @@ class EnergyChartsData:
     load: LoadData | None
     price: PriceData | None
     source_status: Mapping[str, SourceStatus]
+    flows: PhysicalFlowsData | None = None
 
 
 @dataclass(frozen=True, slots=True)

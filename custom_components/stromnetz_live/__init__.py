@@ -21,7 +21,18 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: StromnetzLiveConfigEntry
 ) -> bool:
     """Set up a config entry and perform its first source update."""
-    coordinator = StromnetzLiveCoordinator(hass)
+    entsoe_enabled = entry.options.get("entsoe_enabled", False)
+    entsoe_token = entry.options.get("entsoe_token")
+    if entsoe_enabled and (
+        not isinstance(entsoe_token, str) or not entsoe_token.strip()
+    ):
+        raise HomeAssistantError(
+            "ENTSO-E flows are enabled but no personal API token is configured"
+        )
+    coordinator = StromnetzLiveCoordinator(
+        hass,
+        entsoe_token=entsoe_token if entsoe_enabled else None,
+    )
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     try:

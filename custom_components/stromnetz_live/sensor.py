@@ -19,8 +19,16 @@ from homeassistant.util import dt as dt_util
 
 from .analysis import PriceAnalysis, PriceWindow, analyze_prices
 from .coordinator import StromnetzLiveConfigEntry, StromnetzLiveCoordinator
+from .entsoe_api import COUNTRY_KEYS, FLOW_MAX_AGE, GERMANY_DOMAIN, NEIGHBOR_AREAS
 from .experimental import MODEL_VERSION, day_median, settings, signal, stress
-from .models import FrequencyData, GenerationData, LoadData, PriceData
+from .models import (
+    DataPoint,
+    FrequencyData,
+    GenerationData,
+    LoadData,
+    PhysicalFlowsData,
+    PriceData,
+)
 
 FREQUENCY_MAX_AGE = timedelta(minutes=10)
 POWER_MAX_AGE = timedelta(hours=3)
@@ -102,9 +110,20 @@ async def async_setup_entry(
     )
     entities.extend(
         SourceDiagnostic(coordinator, entry.entry_id, source, kind)
-        for source in ("frequency", "generation", "load", "price")
+        for source in (
+            "frequency",
+            "generation",
+            "load",
+            "price",
+            *(("flows",) if coordinator.entsoe_client is not None else ()),
+        )
         for kind in ("status", "last_success")
     )
+    if coordinator.entsoe_client is not None:
+        entities.extend(
+            PhysicalFlowSensor(coordinator, entry.entry_id, key)
+            for key in FLOW_SENSOR_NAMES
+        )
     entities.append(CoordinatorDiagnostic(coordinator, entry.entry_id))
     async_add_entities(entities)
 
@@ -154,6 +173,31 @@ MIX_NAMES = {
     for share in (False, True)
 }
 
+FLOW_SENSOR_NAMES = {
+    "import_total": "Physikalischer Gesamtimport",
+    "export_total": "Physikalischer Gesamtexport",
+    "net_import": "Physikalischer Nettoimport",
+    "net_export": "Physikalischer Nettoexport",
+    "import_dependency": "Importabhängigkeit",
+    "import_fr": "Physikalischer Import aus Frankreich",
+    "import_nl": "Physikalischer Import aus den Niederlanden",
+    "import_be": "Physikalischer Import aus Belgien",
+    "export_pl": "Physikalischer Export nach Polen",
+    "export_dk": "Physikalischer Export nach Dänemark",
+    "export_at": "Physikalischer Export nach Österreich",
+    "export_ch": "Physikalischer Export in die Schweiz",
+}
+
+FLOW_COUNTRY_SENSORS = {
+    "import_fr": ("import", "fr"),
+    "import_nl": ("import", "nl"),
+    "import_be": ("import", "be"),
+    "export_pl": ("export", "pl"),
+    "export_dk": ("export", "dk"),
+    "export_at": ("export", "at"),
+    "export_ch": ("export", "ch"),
+}
+
 
 def _fresh(timestamp: datetime, now: datetime, max_age: timedelta) -> bool:
     return timedelta(0) <= now - timestamp <= max_age
@@ -179,6 +223,65 @@ def _generation_values(data: GenerationData, now: datetime) -> dict[str, float] 
     if any(value < 0 for value in values.values()):
         return None
     return values
+
+
+def _common_flow_snapshot(
+    data: PhysicalFlowsData, now: datetime
+) -> tuple[datetime, dict[str, float]] | None:
+    """Return all-country imports and exports at one complete interval."""
+    keys = tuple(
+        f"{direction}_{country}"
+        for country in COUNTRY_KEYS
+        for direction in ("import", "export")
+    )
+    if any(key not in data.series or not data.series[key].points for key in keys):
+        return None
+    if len({data.series[key].resolution for key in keys}) != 1:
+        return None
+    timestamps = {
+        point.timestamp for point in data.series[keys[0]].points
+    }
+    for key in keys[1:]:
+        timestamps.intersection_update(
+            point.timestamp for point in data.series[key].points
+        )
+    valid_timestamps = [
+        timestamp
+        for timestamp in timestamps
+        if timedelta(0) <= now - timestamp <= FLOW_MAX_AGE
+    ]
+    if not valid_timestamps:
+        return None
+    timestamp = max(valid_timestamps)
+    values = {
+        key: next(
+            point.value
+            for point in data.series[key].points
+            if point.timestamp == timestamp
+        )
+        for key in keys
+    }
+    if any(value < 0 for value in values.values()):
+        return None
+    return timestamp, values
+
+
+def _latest_country_flow(
+    data: PhysicalFlowsData,
+    direction: str,
+    country: str,
+    now: datetime,
+) -> DataPoint | None:
+    """Return the latest fresh observation for a country-level border sum."""
+    curve = data.series.get(f"{direction}_{country}")
+    return (
+        curve.points[-1]
+        if curve
+        and curve.points
+        and curve.points[-1].value >= 0
+        and _fresh(curve.points[-1].timestamp, now, FLOW_MAX_AGE)
+        else None
+    )
 
 
 class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
@@ -340,6 +443,191 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             )
             if point:
                 attributes["data_timestamp"] = point.timestamp.isoformat()
+        return attributes
+
+
+class PhysicalFlowSensor(
+    CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity
+):
+    """Expose ENTSO-E physical flows without mixing commercial schedules."""
+
+    _attr_native_unit_of_measurement: str | None = UnitOfPower.MEGA_WATT
+    _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {FLOW_SENSOR_NAMES[key]}"
+        if key == "import_dependency":
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_device_class = None
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _flow_timestamp(self) -> datetime | None:
+        coordinator_data = self.coordinator.data
+        if coordinator_data is None or coordinator_data.flows is None:
+            return None
+        direction, country = FLOW_COUNTRY_SENSORS.get(self.key, ("", ""))
+        if direction:
+            point = _latest_country_flow(
+                coordinator_data.flows, direction, country, dt_util.utcnow()
+            )
+            return point.timestamp if point is not None else None
+        snapshot = _common_flow_snapshot(coordinator_data.flows, dt_util.utcnow())
+        return snapshot[0] if snapshot is not None else None
+
+    @property
+    def native_value(self) -> float | None:
+        data = self.coordinator.data
+        if data is None or data.flows is None:
+            return None
+        now = dt_util.utcnow()
+        if self.key in FLOW_COUNTRY_SENSORS:
+            point = _latest_country_flow(
+                data.flows, *FLOW_COUNTRY_SENSORS[self.key], now
+            )
+            return round(point.value, 3) if point is not None else None
+
+        snapshot = _common_flow_snapshot(data.flows, now)
+        if snapshot is None:
+            return None
+        timestamp, values = snapshot
+        imports = sum(values[f"import_{country}"] for country in COUNTRY_KEYS)
+        exports = sum(values[f"export_{country}"] for country in COUNTRY_KEYS)
+        if self.key == "import_total":
+            return round(imports, 3)
+        if self.key == "export_total":
+            return round(exports, 3)
+        if self.key == "net_import":
+            return round(max(imports - exports, 0), 3)
+        if self.key == "net_export":
+            return round(max(exports - imports, 0), 3)
+
+        load = data.load
+        if load is None:
+            return None
+        load_point = next(
+            (point for point in load.points if point.timestamp == timestamp), None
+        )
+        if load_point is None or not _fresh(load_point.timestamp, now, POWER_MAX_AGE):
+            return None
+        net_import = max(imports - exports, 0)
+        if load_point.value <= 0:
+            return None
+        return round(net_import * 100 / load_point.value, 2)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data
+        if data is None or data.flows is None:
+            return {}
+        country_data = FLOW_COUNTRY_SENSORS.get(self.key)
+        measurement_kind = (
+            "measurement"
+            if country_data is not None
+            and len(NEIGHBOR_AREAS[country_data[1]]) == 1
+            else "derived"
+        )
+        timestamp = self._flow_timestamp()
+        if timestamp is None:
+            attributes: dict[str, Any] = {
+                "source": data.flows.source.attribution,
+                "source_type": "api",
+                "source_endpoint": data.flows.source.endpoint,
+                "last_update": data.flows.source.retrieved_at.isoformat(),
+                "data_age": None,
+                "confidence": None,
+                "measurement_kind": measurement_kind,
+                "flow_type": "physical",
+                "valid_until": None,
+                "unavailable_reason": "No fresh complete interval",
+            }
+            if self.key == "import_dependency":
+                attributes["calculation"] = (
+                    "max(import_total - export_total, 0) / load * 100"
+                )
+            return attributes
+        age = dt_util.utcnow().astimezone(UTC) - timestamp.astimezone(UTC)
+        areas = (
+            NEIGHBOR_AREAS[country_data[1]]
+            if country_data is not None
+            else tuple(
+                area
+                for country_areas in NEIGHBOR_AREAS.values()
+                for area in country_areas
+            )
+        )
+        attributes = {
+            "source": data.flows.source.attribution,
+            "source_type": "api",
+            "source_endpoint": data.flows.source.endpoint,
+            "last_update": data.flows.source.retrieved_at.isoformat(),
+            "data_age": age.total_seconds() if age >= timedelta(0) else None,
+            "confidence": None,
+            "measurement_kind": measurement_kind,
+            "flow_type": "physical",
+            "germany_domain": GERMANY_DOMAIN,
+            "interval_seconds": int(
+                data.flows.series[
+                    f"{FLOW_COUNTRY_SENSORS[self.key][0]}_"
+                    f"{FLOW_COUNTRY_SENSORS[self.key][1]}"
+                ].resolution.total_seconds()
+            )
+            if self.key in FLOW_COUNTRY_SENSORS
+            else int(
+                next(iter(data.flows.series.values())).resolution.total_seconds()
+            ),
+            "source_license": data.flows.source.license,
+            "data_timestamp": timestamp.isoformat(),
+            "valid_until": (timestamp + FLOW_MAX_AGE).isoformat(),
+            "areas": list(areas),
+        }
+        calculations = {
+            "import_total": "sum(import_<country>) for all adjacent areas",
+            "export_total": "sum(export_<country>) for all adjacent areas",
+            "net_import": "max(import_total - export_total, 0)",
+            "net_export": "max(export_total - import_total, 0)",
+            "import_dependency": "max(import_total - export_total, 0) / load * 100",
+        }
+        if calculation := calculations.get(self.key):
+            attributes["calculation"] = calculation
+        if self.key == "import_dependency":
+            load_point = (
+                next(
+                    (
+                        point
+                        for point in data.load.points
+                        if point.timestamp == timestamp
+                    ),
+                    None,
+                )
+                if data.load is not None
+                else None
+            )
+            attributes["load_source"] = (
+                data.load.source.attribution if data.load is not None else None
+            )
+            attributes["load_source_endpoint"] = (
+                data.load.source.endpoint if data.load is not None else None
+            )
+            attributes["load_data_timestamp"] = (
+                load_point.timestamp.isoformat() if load_point is not None else None
+            )
+            if self.native_value is None:
+                attributes["unavailable_reason"] = (
+                    "A fresh positive load value for the same interval is required"
+                )
         return attributes
 
 
@@ -572,10 +860,12 @@ def analysis_attributes(
     ).total_seconds()
     attributes: dict[str, Any] = {
         "source": analysis.source,
+        "source_type": "api",
         "source_endpoint": analysis.source_endpoint,
         "last_update": analysis.last_update.isoformat(),
         "data_age": age if age >= 0 else None,
         "confidence": None,
+        "measurement_kind": "derived",
         "calculation_time": analysis.calculation_time.isoformat(),
         "valid_until": valid_until.isoformat() if valid_until else None,
         "price_zone": analysis.price_zone,

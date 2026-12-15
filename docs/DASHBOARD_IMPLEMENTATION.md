@@ -25,7 +25,8 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 | Strommix | vier bisherige Anteile sowie Leistung und Anteil von Gas, Braunkohle, Steinkohle, Biomasse, Wasser, Pumpspeicher und Sonstigen; 24-h-Zustandshistorie und sieben Tage als tägliche Mittel |
 | Netzfrequenz | Wert, Sollwert 50 Hz, Abweichung, Orientierung und 30-min-/24-h-Verlauf; Messort Freiburg |
 | Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Analysekacheln (günstigste Stunde/3 Stunden, teuerste Stunde, Preis-Rang, Tagesmin/-max) und Hinweis auf negatives Preisfenster, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
-| Systemstatus | Status, Datenalter soweit Zeitstempel vorhanden, alle zehn Diagnoseentitäten einschließlich Messzeitpunkt und Coordinator-Status |
+| Stromflüsse (nur mit ENTSO-E-Opt-in) | physikalischer Gesamtimport/-export, Nettofluss, Importabhängigkeit, angeforderte Nachbarländer, 24-h-Historie, Quelle/Messzeit/Abrufzeit |
+| Systemstatus | Status, Datenalter soweit Zeitstempel vorhanden, Quellenstatus und letzte erfolgreiche Abrufe einschließlich ENTSO-E bei aktiviertem Adapter |
 
 Die Frequenzzonen sind reine Anzeigeorientierung: normal bei einer absoluten
 Abweichung unter 0,05 Hz, Beobachtung unter 0,2 Hz, darüber kritisch.
@@ -52,6 +53,14 @@ fehlgeschlagener letzter Abruf sind sichtbar. Der authentifizierte
 Coordinator-Speicher und nicht in Entity-Attributen oder einer eigenen
 Zeitreihendatenbank. Nach Neustart ist sie erst nach erfolgreichem Abruf wieder
 verfügbar.
+
+Die optionale Ansicht „Stromflüsse“ verwendet ausschließlich ENTSO-E A11
+(physikalische Grenzflüsse). Sie wird erst nach Eingabe eines persönlichen
+Tokens bei der Einrichtung oder in den Integrationsoptionen registriert.
+Vollständige Summen benötigen
+alle Nachbargebiete im selben Intervall; fehlende Werte werden nicht als Null
+ersetzt. API-Vertrag, Gebietskennungen und noch offene Freigaben sind in der
+[ENTSO-E-Flussdokumentation](ENTSOE_PHYSICAL_FLOWS.md) beschrieben.
 
 Der Preisplaner berechnet aus einem vollständigen lokalen Kalendertag
 an jedem Preisintervall beginnende, vollständig zusammenhängende Zeitfenster. Er zeigt die

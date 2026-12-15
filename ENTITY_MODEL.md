@@ -72,16 +72,28 @@ Last, Residual- und Pumpspeicherlast folgen der jeweiligen Anbieterdefinition; o
 | Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
 |---|---|---|---|---|
 | `sensor.stromnetz_live_import_total` | MW | measurement | power | – |
-| `sensor.stromnetz_live_import_by_neighbor_<country>` | MW | measurement | power | – |
+| `sensor.stromnetz_live_import_fr` | MW | measurement | power | – |
+| `sensor.stromnetz_live_import_nl` | MW | measurement | power | – |
+| `sensor.stromnetz_live_import_be` | MW | measurement | power | – |
 
 ## Export
 
 | Entity-ID | Einheit | State Class | Device Class | HA-Kategorie |
 |---|---|---|---|---|
 | `sensor.stromnetz_live_export_total` | MW | measurement | power | – |
-| `sensor.stromnetz_live_export_by_neighbor_<country>` | MW | measurement | power | – |
+| `sensor.stromnetz_live_export_pl` | MW | measurement | power | – |
+| `sensor.stromnetz_live_export_dk` | MW | measurement | power | – |
+| `sensor.stromnetz_live_export_at` | MW | measurement | power | – |
+| `sensor.stromnetz_live_export_ch` | MW | measurement | power | – |
 
-`<country>` bezeichnet einen später festgelegten stabilen Ländercode, keine wörtliche Entity-ID. Import und Export sind jeweils nichtnegative Richtungswerte. Art des Flusses, Bezugsgebiet und Zeitintervall sind anzugeben; Summen nicht aus widersprüchlichen Daten bilden.
+Die Stromflusssensoren werden nur nach Opt-in mit einem persönlichen
+ENTSO-E-API-Token angelegt. Sie verwenden ausschließlich physikalische
+Grenzflüsse (A11), nicht kommerzielle Handelspläne. Deutschland plus alle
+angrenzenden ENTSO-E-Gebiete bilden die Gesamtsummen; die obigen Länderwerte
+sind die angeforderten Einzelsensoren. Dänemark summiert seine zwei
+Bietungszonen. Import und Export sind nichtnegative Richtungswerte.
+Gesamtsummen benötigen alle Länder in einem identischen, frischen Intervall;
+bei Lücken bleiben sie unavailable.
 
 ## Abgeleitete Kennzahlen
 
@@ -89,10 +101,18 @@ Last, Residual- und Pumpspeicherlast folgen der jeweiligen Anbieterdefinition; o
 |---|---|---|---|---|
 | `sensor.stromnetz_live_net_import` | MW | measurement | power | – |
 | `sensor.stromnetz_live_net_export` | MW | measurement | power | – |
+| `sensor.stromnetz_live_import_dependency` | % | measurement | – | – |
 | `sensor.stromnetz_live_load_indicator` | % | measurement | – | – |
 | `sensor.stromnetz_live_load_trend` | MW | – | power | – |
 
-Nettoimport und Nettoexport sind nichtnegative Teilwerte desselben Saldos `Import − Export`; bei gültigem Saldo ist höchstens einer positiv. Der Lastindikator bezieht sich auf eine dokumentierte Referenzlast, nicht auf die lokale Auslastung einer Leitung. Der beispielhafte Lasttrend ist die Lastdifferenz über ein angegebenes, festes Zeitfenster; eine Steigung benötigte eine andere Einheit. Berechnungen und Voraussetzungen stehen im [Architekturkonzept](ARCHITECTURE.md#analyse-berechnungsregeln). Ohne kompatible und vollständige Eingaben kein Ergebnis.
+Nettoimport = `max(Import − Export, 0)`, Nettoexport = `max(Export − Import, 0)`;
+bei gültigem Saldo ist höchstens einer positiv. Importabhängigkeit =
+`Nettoimport / Last * 100` und benötigt Last desselben Messintervalls. Ohne
+kompatible und vollständige Eingaben kein Ergebnis. Der Lastindikator bezieht
+sich auf eine dokumentierte Referenzlast, nicht auf die lokale Auslastung einer
+Leitung. Der beispielhafte Lasttrend ist die Lastdifferenz über ein angegebenes,
+festes Zeitfenster; eine Steigung benötigte eine andere Einheit.
+Berechnungen und Voraussetzungen stehen im [Architekturkonzept](ARCHITECTURE.md#analyse-berechnungsregeln).
 
 ## Emissionen
 
