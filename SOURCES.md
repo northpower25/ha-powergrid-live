@@ -1,5 +1,15 @@
 # Datenquellenanalyse
 
+## Vertiefende Feature-Gap-Berichte
+
+- [Energy-Charts-Prognosen](REPORT_FORECASTS.md)
+- [DWD und Bright Sky](REPORT_WEATHER.md)
+- [GIE AGSI+](REPORT_GAS_STORAGE.md)
+- [Brent, WTI und TTF](REPORT_ENERGY_MARKETS.md)
+- [SMARD im Vergleich zu Energy Charts](REPORT_SMARD.md)
+- [Offene Feature-Gap-Entscheidungen](FEATURE_GAP_DECISIONS.md)
+- [Implementierungs-Backlog A–F](IMPLEMENTATION_BACKLOG.md)
+
 ## Quellenprüfung für die neuen Phasen
 
 Stand 15. Dezember 2026: Die Angaben stammen aus indexierten
