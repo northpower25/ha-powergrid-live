@@ -1057,6 +1057,7 @@ async def test_sensor_values_and_safety_guards(hass: HomeAssistant) -> None:
         assert value("fossil_generation") == 5
         assert value("fossil_share_generation") == 38.46
 
+        assert data.generation is not None
         coordinator.data = replace(
             data,
             generation=replace(data.generation, renewable_share_generation=()),
