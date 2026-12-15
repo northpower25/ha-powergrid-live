@@ -17,6 +17,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .coordinator import StromnetzLiveConfigEntry
+from .pending import PENDING_SOURCES, PENDING_VALUES
 from .sensor import (
     ANALYSIS_NAMES,
     CARBON_INTENSITY_KEY,
@@ -33,7 +34,7 @@ URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
 MODULE_URL = f"{PANEL_ASSET_PATH}?v=7"
-DASHBOARD_VERSION = 5
+DASHBOARD_VERSION = 6
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
@@ -59,6 +60,8 @@ def _entity_ids(
         *ANALYSIS_NAMES,
         *RENEWABLE_LOAD_ANALYSIS_NAMES,
         CARBON_INTENSITY_KEY,
+        *PENDING_VALUES,
+        *(f"{source}_status" for source in PENDING_SOURCES),
         *EXPERIMENTAL_NAMES,
         *MIX_NAMES,
         *DIAGNOSTICS,
@@ -158,7 +161,15 @@ def dashboard_config(
             "title": "Markt",
             "path": "market",
             "icon": "mdi:currency-eur",
-            "cards": [card("market"), _history(ids, ["day_ahead_price"], 24)],
+            "cards": [
+                card("market"),
+                _history(ids, ["day_ahead_price"], 24),
+                {
+                    "type": "entities",
+                    "title": "SMARD (noch nicht aktiv)",
+                    "entities": [ids["smard_status"]],
+                },
+            ],
         },
         {
             "title": "Systemstatus",
@@ -209,6 +220,42 @@ def dashboard_config(
                     },
                 ],
             },
+        )
+    for title, path, icon, keys in (
+        (
+            "Prognosen", "forecasts", "mdi:weather-partly-cloudy",
+            (
+                "forecast_status", "forecast_wind_onshore", "forecast_wind_offshore",
+                "forecast_solar", "forecast_renewables_share_load", "best_green_window",
+            ),
+        ),
+        (
+            "Wetter", "weather", "mdi:weather-cloudy",
+            (
+                "global_weather_status", "energy_weather_state", "energy_weather_score",
+                "local_weather_status", "local_weather_temperature",
+                "local_weather_wind", "local_weather_cloud_cover",
+                "local_weather_warning_level",
+            ),
+        ),
+        (
+            "Gasspeicher", "gas-storage", "mdi:gas-cylinder",
+            ("agsi_status", "gas_storage_fill_level", "gas_storage_volume"),
+        ),
+    ):
+        views.append(
+            {
+                "title": title,
+                "path": path,
+                "icon": icon,
+                "cards": [
+                    {
+                        "type": "entities",
+                        "title": f"{title} (noch nicht aktiv)",
+                        "entities": [ids[key] for key in keys],
+                    }
+                ],
+            }
         )
     return {"title": "Stromnetz Live", "views": views}
 

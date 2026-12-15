@@ -27,6 +27,7 @@ zusätzlichen Frontend-Pakete und rufen keine externen Dienste auf.
 | Markt | aktuelle und nächste Preise, veröffentlichte Day-Ahead-Intervalle für heute/morgen, Preisplaner, Analysekacheln (günstigste Stunde/3 Stunden, teuerste Stunde, Preis-Rang, Tagesmin/-max) und Hinweis auf negatives Preisfenster, Verlauf des aktuellen Preises; negative Werte farblich und textlich kenntlich |
 | Stromflüsse (nur mit ENTSO-E-Opt-in) | physikalischer Gesamtimport/-export, Nettofluss, Importabhängigkeit, angeforderte Nachbarländer, 24-h-Historie, Quelle/Messzeit/Abrufzeit |
 | Systemstatus | Status, Datenalter soweit Zeitstempel vorhanden, Quellenstatus und letzte erfolgreiche Abrufe einschließlich ENTSO-E bei aktiviertem Adapter |
+| Prognosen, Wetter, Gasspeicher | Vorbereitete Ansichten mit `unknown`-Entities und inaktiven Quellenstatus; keine Livewerte oder zusätzlichen Abrufe |
 
 Die Frequenzzonen sind reine Anzeigeorientierung: normal bei einer absoluten
 Abweichung unter 0,05 Hz, Beobachtung unter 0,2 Hz, darüber kritisch.

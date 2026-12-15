@@ -14,18 +14,22 @@ dokumentiert: [Prognosen](REPORT_FORECASTS.md),
 [Implementierungs-Backlog](IMPLEMENTATION_BACKLOG.md). Direkte Live-
 Antworten waren in dieser Umgebung wegen DNS-Ausfällen nicht abrufbar;
 indexierte Anbieterunterlagen sind kein Live- oder Rechtsnachweis.
+Die [neuen Beschlüsse](docs/DECISIONS.md#2026-12-15-energy-weather-und-technischer-umsetzungsbeginn)
+geben die technische Vorbereitung auch ohne Live-Antwort frei; AGSI+ und
+SMARD bleiben als Quellen deaktiviert. Reine Berechnungsmodelle und
+Vorbereitungs-Entities sind keine funktionierenden Datenadapter.
 
 ## Status und nächste Phasen
 
 | Phase | Stand | Fehlende Umsetzung und Freigabe |
 |---|---|---|
 | A Foundation/Release | Abgestufte Confidence für neue EE-Analysewerte implementiert; Source-Recherche in [SOURCES.md](SOURCES.md#quellenprüfung-für-die-neuen-phasen). | Vollständige Quellenprüfung, echte HA-/HACS- und Live-Abnahmen. Keine neuen Aliase, keine Änderung bestehender Preis-Entities, kein automatischer Quellenwechsel. |
-| B Stromflüsse | ENTSO-E optional vorhanden; Bestandseinstellungen bleiben erhalten. | Energy-Charts `/v2/cbpf` als geplante Primärquelle: API-Vertrag, physikalische Gebiete, Vorzeichen, GW/MW, Abdeckung, Lizenz und Live-Antwort prüfen. Explizite Wahl vorsehen, für bestehende ENTSO-E-Nutzer beibehalten; kein Quellenwechsel im Hintergrund. |
-| C Prognosen | Nicht implementiert. | Energy-Charts `/v2/public_power_forecast` und `/v2/ren_share_forecast` prüfen; Wind, Solar und EE-Lastquote als Prognosen ausweisen. Drei-Stunden-Fenster mit dem höchsten prognostizierten EE-Lastanteil; nicht mit dem bestehenden Preisfenster verwechseln. Keine Ableitung aus Istwerten. |
+| B Stromflüsse | ENTSO-E optional vorhanden; Bestandseinstellungen bleiben erhalten. Isolierte Berechnung für vollständige physikalische Flüsse vorbereitet. | Energy-Charts `/v2/cbpf`-Adapter, explizite Quellenwahl und Migration fehlen; Datenvertrag, Gebiete, Einheiten, Lizenz und Live-Antwort prüfen. |
+| C Prognosen | Fensterberechnung und inaktive Entities vorbereitet; keine Datenquelle angeschlossen. | Energy-Charts-Forecast-Adapter, Prognoseabfragen, Einbindung, Datenvertrag und Substitution prüfen; keine Ableitung aus Istwerten. |
 | D Nachhaltigkeit | Anbieter-Lastquote bleibt unverändert. Separate berechnete Lastquote, Differenz und CO₂-Intensität klassifizierter öffentlicher Erzeugung implementiert. | CO₂-Bilanzgrenzen und Datenvertrag live prüfen, Importmix ergänzen; fossile Abhängigkeit und Importabhängigkeit, dann Eco Score. Verbrauch und deutsche Erzeugung nicht gleichsetzen. |
-| E Wetter | Nicht implementiert. | Globaler Wetterkontext je ausgewähltem Land und lokaler Kontext mit getrenntem Opt-in. DWD primär, Bright Sky sekundär, kein automatischer Wechsel; Abdeckung, Warngebiete, Warnstufen 1–4 und Datenschutz prüfen. „Global“ bedeutet nicht, dass DWD-Warnungen weltweit vorliegen. |
-| F Grid Stress Index | Bisheriges experimentelles Modell ist weiter aktiv. | Neue belastungsorientierte Formel und bestehende Entität umstellen; Semantikänderung wurde ausdrücklich freigegeben. Modellversion, Optionen, Dashboard und Recorder-Statistik-Migration prüfen, alte und neue Werte nicht als vergleichbar darstellen. |
-| G Gasspeicher | Nicht implementiert. | GIE AGSI+ samt Token, Gastag, TWh, Lizenz/Attribution, API-Antwort und Vortagsvergleich prüfen. Opt-in und spätere Tokenänderung vorsehen. |
+| E Wetter | Berechnungsmodell für Energy Weather, getrennte Vormerk-Opt-ins sowie inaktive Entities und Dashboardansicht vorbereitet. | DWD/Bright-Sky-Adapter, lokales Wetter, Warnereignis-Zuordnung, Kapazitäts-/Forecastdaten und Integration fehlen; keine Anfrage und keine Wetterwerte. |
+| F Grid Stress Index | Bisheriges experimentelles Modell ist weiter aktiv; neue Formel isoliert implementiert. | Bestehende Entität erst nach Einbindung synchroner Pflichtdaten, Optionen-/Recorder-Migration und entsprechender Kennzeichnung umstellen. |
+| G Gasspeicher | Inaktives Adapterskelett, Vorbereitungs-Entities, Dashboard und optionale Schlüsselverwaltung vorhanden. | AGSI+-Live-Anbindung, Gastag, Einheiten, Lizenz und API-Antwort prüfen. Keine AGSI+-Abrufe. |
 | H Energiemärkte | Nicht implementiert. | Brent, WTI und europäisches TTF; Quelle, konkrete Kontrakte, Tarif, Rechte, Einheit, Währung und Zeitbezug bestimmen. Keine Empfehlungen. |
 
 ## Anforderungen je Phase
@@ -33,8 +37,8 @@ indexierte Anbieterunterlagen sind kein Live- oder Rechtsnachweis.
 Adapter, Sensoren, Tests, Dashboard, Dokumentation, Migration und Changelog
 gemeinsam prüfen. Vor einer neuen Quelle Endpunkt, Authentifizierung,
 Rate-Limit, Lizenz, Attribution, Auflösung, Aktualisierung, Datenvertrag und
-Fehlerverhalten nachweisen. Nicht verifizierte oder rechtlich ungeklärte
-Adapter deaktiviert lassen und als `not configured` kennzeichnen. Bestehende
+Fehlerverhalten vor Liveaktivierung nachweisen. Nicht verifizierte oder rechtlich
+ungeklärte Adapter deaktiviert lassen und ihren Status kennzeichnen. Bestehende
 Quellen oder Optionen werden dadurch nicht still geändert.
 
 Neue Entitäten benötigen `source`, `source_type`, `last_update`, `data_age`,

@@ -11,6 +11,10 @@ und die Reihenfolge A–H. Die Tabelle darunter beschreibt den technischen
 Altstand; dort abweichende frühere Pläne sind ersetzt.
 Ältere Empfehlungsvorschläge sind nicht Bestandteil der Umsetzung;
 für Energiemärkte sind Handlungsempfehlungen ausdrücklich ausgeschlossen.
+Die technische Vorbereitung darf ohne Live-Antwort beginnen; AGSI+ und
+SMARD bleiben deaktiviert. Globales Wetter ist als Energy Weather statt
+eines Länder-Mittelwerts definiert; Einzelheiten und tatsächlicher Stand
+stehen in den [aktuellen Entscheidungen](docs/DECISIONS.md#2026-12-15-energy-weather-und-technischer-umsetzungsbeginn).
 
 | Phase | Ziel und Datenquelle | Stand / nächste Schritte |
 |---|---|---|

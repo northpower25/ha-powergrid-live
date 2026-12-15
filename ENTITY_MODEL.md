@@ -5,6 +5,14 @@ Die am 15. Dezember 2026 festgelegte
 Widersprüchen Vorrang. Bestehende Preis-Entities bleiben unverändert; Aliase
 und automatische Quellenwechsel sind ausgeschlossen.
 
+Für Forecast, Energy Weather, lokales Wetter und Gasspeicher existieren
+Vorbereitungs-Entities ohne Datenanbindung. Sie bleiben `unknown`; ihre
+Herkunft ist nicht als tatsächliche Datenquelle ausgewiesen. Die
+entsprechenden Quellenstatus sind `not_configured` oder
+`validation_required`. Details und die Abgrenzung zum produktiv laufenden
+alten Stressmodell stehen in den
+[aktuellen Entscheidungen](docs/DECISIONS.md#2026-12-15-energy-weather-und-technischer-umsetzungsbeginn).
+
 `carbon_intensity` ist als Intensität klassifizierter öffentlicher Erzeugung
 ohne Importe umgesetzt; Grenzen und Diagnose siehe
 [Methodik](docs/DECISIONS.md#2026-12-15-methodik-und-migration).

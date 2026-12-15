@@ -13,6 +13,16 @@ Deaktivierung sind dort ebenfalls möglich. Die A11-Live- und Rechteprüfung
 steht noch aus; Details und Speicherhinweise siehe
 [ENTSO-E-Stromflüsse](docs/ENTSOE_PHYSICAL_FLOWS.md).
 
+**Vorbereitete Funktionen:** Prognose-, Energy-Weather-, lokales Wetter- und
+Gasspeicher-Entities bleiben `unknown`; ihre Quellen sind nicht angebunden.
+Status `not_configured` bzw. `validation_required` kennzeichnet die
+Vorbereitung. Wetter kann getrennt vorgemerkt und ein
+[AGSI+-Schlüssel](https://agsi.gie.eu/) hinterlegt, geändert oder entfernt
+werden. Diese Einstellungen aktivieren weder Wetter- noch AGSI+-Abrufe;
+Home Assistant speichert den Schlüssel in den Integrationsoptionen, nicht
+verschlüsselt. SMARD ist ebenfalls inaktiv. Das neue Stressmodell ist nur
+als Berechnungsfunktion vorhanden; der bestehende Index läuft unverändert.
+
 Der Sensor `sensor.stromnetz_live_renewables_share_load` zeigt die von
 Energy-Charts veröffentlichte Kennzahl „Renewable share of load“ in Prozent.
 Sie bezieht sich auf die Anbieterdefinition der deutschen Last, nicht auf den

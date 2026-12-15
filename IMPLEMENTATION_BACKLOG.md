@@ -1,9 +1,11 @@
 # Implementierungs-Backlog nach Quellenprüfung
 
-**Stand:** 15. Dezember 2026. Reihenfolge folgt der Vorgabe A–F. Es werden
-hier keine Adapter implementiert. Die Berichte zeigen offene Live-, Rechts-
-und Semantikprüfungen; konkrete Implementierungs-PRs werden erst nach deren
-Abschluss und erforderlichen Entscheidungen erstellt.
+**Stand:** 15. Dezember 2026. Reihenfolge folgt der Vorgabe A–F. Die
+technische Umsetzung darf inzwischen vor der Live-Prüfung erfolgen; AGSI+
+und SMARD bleiben deaktiviert. Rechenfunktionen und inaktive
+Vorbereitungs-Entities sind teilweise umgesetzt, die übrigen
+Implementierungs- und Einbindungsarbeiten dieser Tabelle bleiben offen.
+Ergebnisse dürfen nicht als live verifiziert gekennzeichnet werden.
 
 Aufwandsangaben sind grobe Engineering-T-Shirt-Schätzungen für einen
 verifizierten Vertrag, ohne Wartezeiten auf Datenrechte, API-Zugang,
@@ -24,7 +26,9 @@ S = 1–2, M = 3–5, L = 6–10 Entwicklertage.
 Jede freigegebene Phase bekommt einen eigenen Implementierungs-PR mit
 Adapter, Sensoren, fokussierten Tests, Dashboard, Dokumentation,
 Migrationsbetrachtung und Changelog. Keine gemeinsame PR, die Quellen oder
-Semantiken vermischt. Vor dem jeweiligen PR:
+Semantiken vermischt. Technische Arbeiten können vor den folgenden Nachweisen
+als unvollständig und ohne Aktivierung bereitgestellt werden; vor einer
+Live-Aktivierung:
 
 1. Quellbericht mit direkter Originaldokumentation, realer anonymisierter
    Beispielantwort, aktuellem Lizenz-/Attributionsnachweis, Limit,

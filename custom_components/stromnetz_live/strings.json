@@ -5,8 +5,16 @@
     },
     "step": {
       "user": {
-        "description": "Set up the integration. It requests data from Energy-Charts without credentials.",
-        "title": "Set up Stromnetz Live"
+        "description": "Energy-Charts needs no credentials. Weather and AGSI+ are not active; no requests are sent. AGSI+ registration: https://agsi.gie.eu/ .",
+        "title": "Set up Stromnetz Live",
+        "data": {
+          "entsoe_enabled": "Enable ENTSO-E physical electricity flows",
+          "entsoe_token": "Personal ENTSO-E API token",
+          "global_weather_enabled": "Prepare global energy weather",
+          "local_weather_enabled": "Prepare local weather context",
+          "agsi_token": "AGSI+ API key (inactive)",
+          "agsi_remove_token": "Remove stored AGSI+ key"
+        }
       },
       "options": {
         "error": {

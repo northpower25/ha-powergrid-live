@@ -33,6 +33,12 @@ from .models import (
     PhysicalFlowsData,
     PriceData,
 )
+from .pending import (
+    PENDING_SOURCES,
+    PENDING_VALUES,
+    PendingSourceSensor,
+    PendingValueSensor,
+)
 from .quality import confidence
 
 FREQUENCY_MAX_AGE = timedelta(minutes=10)
@@ -113,6 +119,13 @@ async def async_setup_entry(
         for key in RENEWABLE_LOAD_ANALYSIS_NAMES
     )
     entities.append(CarbonIntensitySensor(coordinator, entry.entry_id))
+    entities.extend(
+        PendingValueSensor(entry.entry_id, key, entry.options) for key in PENDING_VALUES
+    )
+    entities.extend(
+        PendingSourceSensor(entry.entry_id, source, entry.options)
+        for source in PENDING_SOURCES
+    )
     entities.extend(
         MixSensor(coordinator, entry.entry_id, key, share)
         for key in MIX_SERIES

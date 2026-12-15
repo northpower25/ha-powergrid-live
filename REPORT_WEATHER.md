@@ -6,6 +6,12 @@ wurden hier wegen DNS-Fehlern nicht verifiziert. Besonders der Wunsch nach
 einem einzelnen „globalen“ Wert für ein gewähltes Land ist semantisch nicht
 definiert.
 
+**Beschluss nach dieser Recherche:** Ein solcher Landesmittelwert ist nicht
+gewünscht. Stattdessen gelten Energy Weather und ein separat opt-in-fähiger
+lokaler Kontext gemäß den
+[aktualisierten Entscheidungen](docs/DECISIONS.md#2026-12-15-energy-weather-und-technischer-umsetzungsbeginn).
+Nachfolgende ältere Vorschläge zu Referenzorten werden dadurch ersetzt.
+
 ## DWD-Direktzugriff
 
 Der DWD stellt Open Data als Dateien und Produktverzeichnisse bereit, nicht

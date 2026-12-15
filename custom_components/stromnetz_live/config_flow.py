@@ -41,22 +41,28 @@ class StromnetzLiveConfigFlow(ConfigFlow, domain=DOMAIN):
             if enabled and not token:
                 return self.async_show_form(
                     step_id="user",
-                    data_schema=vol.Schema(_entsoe_schema(user_input)),
+                    data_schema=vol.Schema(_source_schema(user_input)),
                     errors={"base": "entsoe_token_required"},
                 )
             options = {"entsoe_enabled": True, "entsoe_token": token} if enabled else {}
+            for key in ("global_weather_enabled", "local_weather_enabled"):
+                if user_input.get(key, False):
+                    options[key] = True
+            agsi_token = user_input.get("agsi_token", "").strip()
+            if agsi_token and not user_input.get("agsi_remove_token"):
+                options["agsi_token"] = agsi_token
             return self.async_create_entry(
                 title=INTEGRATION_NAME, data={}, options=options
             )
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(_entsoe_schema({})),
+            data_schema=vol.Schema(_source_schema({})),
         )
 
 
-def _entsoe_schema(values: Mapping[str, Any]) -> dict[vol.Marker, Any]:
-    """Offer explicit opt-in without sending stored credentials to the form."""
+def _source_schema(values: Mapping[str, Any]) -> dict[vol.Marker, Any]:
+    """Offer independent opt-ins without exposing stored credentials."""
     return {
         vol.Required(
             "entsoe_enabled", default=values.get("entsoe_enabled", False)
@@ -64,6 +70,17 @@ def _entsoe_schema(values: Mapping[str, Any]) -> dict[vol.Marker, Any]:
         vol.Optional("entsoe_token"): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
         ),
+        vol.Required(
+            "global_weather_enabled",
+            default=values.get("global_weather_enabled", False),
+        ): bool,
+        vol.Required(
+            "local_weather_enabled", default=values.get("local_weather_enabled", False)
+        ): bool,
+        vol.Optional("agsi_token"): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        ),
+        vol.Required("agsi_remove_token", default=False): bool,
     }
 
 
@@ -96,6 +113,17 @@ class StromnetzLiveOptionsFlow(OptionsFlow):
                 options["entsoe_token"] = token or saved_token.strip()
             else:
                 options.pop("entsoe_token", None)
+            saved_agsi = self.config_entry.options.get("agsi_token", "")
+            agsi_token = user_input.get("agsi_token", "").strip()
+            options.pop("agsi_remove_token", None)
+            if user_input.get("agsi_remove_token"):
+                options.pop("agsi_token", None)
+            elif agsi_token:
+                options["agsi_token"] = agsi_token
+            elif isinstance(saved_agsi, str) and saved_agsi:
+                options["agsi_token"] = saved_agsi
+            else:
+                options.pop("agsi_token", None)
             return self.async_create_entry(title="", data=options)
         values = user_input if user_input is not None else self.config_entry.options
         return self.async_show_form(
@@ -113,5 +141,5 @@ class StromnetzLiveOptionsFlow(OptionsFlow):
             )
             for key, default in DEFAULTS.items()
         }
-        schema.update(_entsoe_schema(values))
+        schema.update(_source_schema(values))
         return vol.Schema(schema)

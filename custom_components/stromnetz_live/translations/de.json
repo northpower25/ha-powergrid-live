@@ -8,11 +8,15 @@
     },
     "step": {
       "user": {
-        "description": "Energy-Charts benötigt keine Zugangsdaten. ENTSO-E-Stromflüsse sind optional und benötigen einen persönlichen API-Token. Der Token wird beim Einrichten nicht auf Gültigkeit geprüft.",
+        "description": "Energy-Charts benötigt keine Zugangsdaten. ENTSO-E-Flüsse benötigen einen persönlichen Token. Wetter und AGSI+ sind vorbereitet, aber noch nicht aktiv; es werden keine Wetter- oder AGSI+-Anfragen gesendet. AGSI+-Registrierung: https://agsi.gie.eu/ . Tokens werden nicht geprüft.",
         "title": "Stromnetz Live einrichten",
         "data": {
           "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
-          "entsoe_token": "Persönlicher ENTSO-E-API-Token"
+          "entsoe_token": "Persönlicher ENTSO-E-API-Token",
+          "global_weather_enabled": "Global Energy Weather vormerken",
+          "local_weather_enabled": "Lokalen Wetterkontext vormerken",
+          "agsi_token": "AGSI+-API-Schlüssel vormerken (inaktiv)",
+          "agsi_remove_token": "Gespeicherten AGSI+-Schlüssel entfernen"
         }
       }
     }
@@ -25,10 +29,14 @@
     "step": {
       "init": {
         "title": "Datenquellen und experimentelle Indikatoren",
-        "description": "ENTSO-E-Flüsse sind optional. Token leer lassen, um einen vorhandenen Token beizubehalten; beim Deaktivieren wird er gelöscht. Der Token wird hier nicht auf Gültigkeit geprüft. Die Indikatoren sind keine Netzsicherheitsbewertung. Änderungen laden die Integration neu.",
+        "description": "ENTSO-E-Flüsse sind optional. Token leer lassen, um einen vorhandenen Token beizubehalten; beim Deaktivieren wird er gelöscht. Wetter und AGSI+ sind noch inaktiv; keine Abfragen werden gesendet. AGSI+-Registrierung: https://agsi.gie.eu/ . AGSI+-Schlüssel leer lassen zum Beibehalten, Entfernen löscht ihn. Tokens werden nicht geprüft. Änderungen laden die Integration neu.",
         "data": {
           "entsoe_enabled": "Physikalische ENTSO-E-Stromflüsse aktivieren",
           "entsoe_token": "Persönlicher ENTSO-E-API-Token",
+          "global_weather_enabled": "Global Energy Weather vormerken",
+          "local_weather_enabled": "Lokalen Wetterkontext vormerken",
+          "agsi_token": "AGSI+-API-Schlüssel vormerken (inaktiv)",
+          "agsi_remove_token": "Gespeicherten AGSI+-Schlüssel entfernen",
           "signal_green_share": "Ampel: EE-Anteil Grün ab (%)",
           "signal_yellow_share": "Ampel: EE-Anteil Gelb ab (%)",
           "signal_median_factor": "Ampel: Faktor für Tagesmedian",

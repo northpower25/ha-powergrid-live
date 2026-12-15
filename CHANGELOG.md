@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Rechenmodelle für grünes Zeitfenster, Energy Weather, physikalische Flüsse
+  und Grid Stress vorbereitet; keine neuen Livequellen angeschlossen.
+- Inaktive Prognose-/Wetter-/Gasspeicher-Entities und Dashboardansichten,
+  getrennte Wetter-Vormerkung und optionale AGSI+-Schlüsselverwaltung.
+  SMARD und AGSI+ bleiben deaktiviert; bestehender Stressindex unverändert.
 - CO₂-Intensität der klassifizierten öffentlichen Erzeugung mit Diagnose
   ungeklärter Kategorien und Confidence-Begrenzung; Importe ausgeschlossen.
 - Neue berechnete EE-Lastquote und Differenz zur Anbieterquote mit abgestufter

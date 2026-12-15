@@ -56,6 +56,7 @@ from custom_components.stromnetz_live.models import (
     PriceData,
     SourceInfo,
 )
+from custom_components.stromnetz_live.pending import PENDING_SOURCES, PENDING_VALUES
 from custom_components.stromnetz_live.sensor import (
     ANALYSIS_NAMES,
     CARBON_INTENSITY_KEY,
@@ -192,6 +193,8 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
             + 1
             + len(EXPERIMENTAL_NAMES)
             + len(MIX_NAMES)
+            + len(PENDING_VALUES)
+            + len(PENDING_SOURCES)
             + 10
         )
         for key in (*EXPERIMENTAL_NAMES, *MIX_NAMES, *RENEWABLE_LOAD_ANALYSIS_NAMES):
@@ -205,7 +208,7 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
         panel = hass.data["frontend_panels"][URL_PATH]
         assert panel.sidebar_title == "Stromnetz Live"
         assert panel.config["_panel_custom"]["module_url"] == MODULE_URL
-        assert len(panel.config["dashboard"]["views"]) == 6
+        assert len(panel.config["dashboard"]["views"]) == 9
         views = panel.config["dashboard"]["views"]
         assert [view["path"] for view in views] == [
             "energy-center",
@@ -214,10 +217,17 @@ async def test_user_flow_sets_up_and_exposes_coordinated_data(
             "frequency",
             "market",
             "status",
+            "forecasts",
+            "weather",
+            "gas-storage",
         ]
         assert views[2]["cards"][2]["type"] == "statistics-graph"
         assert views[2]["cards"][2]["days_to_show"] == 7
         assert len(views[5]["cards"][1]["entities"]) == 10
+        weather = hass.states.get("sensor.stromnetz_live_energy_weather_state")
+        agsi = hass.states.get("sensor.stromnetz_live_agsi_status")
+        assert weather is not None and weather.state == "unknown"
+        assert agsi is not None and agsi.state == "not_configured"
         await async_setup_dashboard(hass, entry)
         assert hass.data["frontend_panels"][URL_PATH] is panel
         store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
@@ -1200,6 +1210,47 @@ async def test_entsoe_options_require_and_store_opt_in_token(
     assert "entsoe_token" not in entry.options
 
 
+async def test_inactive_weather_options_and_agsi_key(
+    hass: HomeAssistant,
+) -> None:
+    """Opt-ins and a stored key never activate the unverified sources."""
+    from custom_components.stromnetz_live.experimental import DEFAULTS
+    from custom_components.stromnetz_live.pending import PendingSourceSensor
+
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    values: dict[str, Any] = {
+        **DEFAULTS,
+        "global_weather_enabled": True,
+        "local_weather_enabled": False,
+        "agsi_token": "  private-key  ",
+    }
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["agsi_token"] == "private-key"
+    global_weather = PendingSourceSensor("entry", "global_weather", entry.options)
+    local_weather = PendingSourceSensor("entry", "local_weather", entry.options)
+    assert global_weather.native_value == "validation_required"
+    assert local_weather.native_value == "not_configured"
+    source = PendingSourceSensor("entry", "agsi", entry.options)
+    assert source.native_value == "validation_required"
+    assert source.extra_state_attributes["active"] is False
+    assert "private-key" not in str(source.extra_state_attributes)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["data_schema"] is not None
+    assert "private-key" not in repr(result["data_schema"].schema)
+    values.pop("agsi_token")
+    values["agsi_remove_token"] = True
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "agsi_token" not in entry.options
+
+
 async def test_physical_flow_sensors_use_complete_common_intervals(
     hass: HomeAssistant,
 ) -> None:
@@ -1282,6 +1333,8 @@ def test_dashboard_has_an_opt_in_physical_flows_view() -> None:
             *EXPERIMENTAL_NAMES,
             *MIX_NAMES,
             *DIAGNOSTICS,
+            *PENDING_VALUES,
+            *(f"{source}_status" for source in PENDING_SOURCES),
             *FLOW_SENSOR_NAMES,
             "flows_status",
             "flows_last_success",
