@@ -18,7 +18,11 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .analysis import PriceAnalysis, PriceWindow, analyze_prices
-from .coordinator import StromnetzLiveConfigEntry, StromnetzLiveCoordinator
+from .coordinator import (
+    UPDATE_INTERVAL,
+    StromnetzLiveConfigEntry,
+    StromnetzLiveCoordinator,
+)
 from .entsoe_api import COUNTRY_KEYS, FLOW_MAX_AGE, GERMANY_DOMAIN, NEIGHBOR_AREAS
 from .experimental import MODEL_VERSION, day_median, settings, signal, stress
 from .models import (
@@ -29,6 +33,7 @@ from .models import (
     PhysicalFlowsData,
     PriceData,
 )
+from .quality import confidence
 
 FREQUENCY_MAX_AGE = timedelta(minutes=10)
 POWER_MAX_AGE = timedelta(hours=3)
@@ -104,6 +109,11 @@ async def async_setup_entry(
         AnalysisSensor(coordinator, entry.entry_id, key) for key in ANALYSIS_NAMES
     )
     entities.extend(
+        RenewableLoadAnalysisSensor(coordinator, entry.entry_id, key)
+        for key in RENEWABLE_LOAD_ANALYSIS_NAMES
+    )
+    entities.append(CarbonIntensitySensor(coordinator, entry.entry_id))
+    entities.extend(
         MixSensor(coordinator, entry.entry_id, key, share)
         for key in MIX_SERIES
         for share in (False, True)
@@ -155,6 +165,22 @@ ANALYSIS_NAMES = {
     "price_next_cheapest_hour": "Preis Nächste günstigste Stunde",
     "price_next_cheapest_3h_start": "Preis Nächste günstigste 3 Stunden Start",
     "price_next_expensive_hour": "Preis Nächste teuerste Stunde",
+}
+RENEWABLE_LOAD_ANALYSIS_NAMES = {
+    "calculated_renewables_share_load": "Berechneter EE-Anteil an der Last",
+    "renewables_share_load_delta": "EE-Lastanteil Differenz zum Anbieter",
+}
+CARBON_INTENSITY_KEY = "carbon_intensity"
+CARBON_FACTORS = {
+    "wind_onshore": 12,
+    "wind_offshore": 12,
+    "solar": 45,
+    "hydro_run_of_river": 4,
+    "hydro_water_reservoir": 4,
+    "biomass": 230,
+    "fossil_gas": 490,
+    "fossil_hard_coal": 820,
+    "fossil_brown_coal_lignite": 1100,
 }
 NEGATIVE_WINDOW_NAME = "Negatives Preisfenster"
 
@@ -467,6 +493,199 @@ class StromnetzSensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity)
             )
             if point:
                 attributes["data_timestamp"] = point.timestamp.isoformat()
+        return attributes
+
+
+class CarbonIntensitySensor(CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity):
+    """Intensity of classified domestic public generation, excluding imports."""
+
+    _attr_name = "Stromnetz Live CO₂-Intensität klassifizierte Erzeugung"
+    _attr_native_unit_of_measurement = "gCO2eq/kWh"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_{CARBON_INTENSITY_KEY}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{CARBON_INTENSITY_KEY}"
+
+    def _calculate(self) -> tuple[float | None, dict[str, Any]]:
+        attrs: dict[str, Any] = {
+            "source": "Energy-Charts.info",
+            "source_type": "calculation",
+            "measurement_kind": "derived",
+            "area": "DE",
+            "last_update": None,
+            "data_age": None,
+            "valid_until": None,
+            "confidence": 0,
+            "calculation_method": "classified_generation_only",
+            "imports_included": False,
+            "classified_generation_mw": None,
+            "unmapped_generation_mw": None,
+            "unmapped_generation_share": None,
+            "diagnostic_reason": "missing_or_invalid_generation",
+        }
+        data = self.coordinator.data
+        if data is None or data.generation is None:
+            return None, attrs
+        generation = data.generation
+        now = dt_util.utcnow()
+        values = _generation_values(generation, now)
+        if values is None or "nuclear" not in values:
+            return None, attrs
+        timestamp = next(iter(generation.series.values()))[-1].timestamp
+        classified = sum(
+            value for key, value in values.items() if key in CARBON_FACTORS
+        )
+        unmapped = sum(
+            value for key, value in values.items() if key not in CARBON_FACTORS
+        )
+        total = classified + unmapped
+        attrs.update(
+            {
+                "source": generation.source.provider,
+                "last_update": generation.source.retrieved_at.isoformat(),
+                "data_timestamp": timestamp.isoformat(),
+                "data_age": (now - timestamp).total_seconds(),
+                "classified_generation_mw": classified,
+                "unmapped_generation_mw": unmapped,
+                "unmapped_generation_share": (
+                    unmapped / total * 100 if total > 0 else None
+                ),
+            }
+        )
+        if total <= 0:
+            attrs["diagnostic_reason"] = "no_classified_generation"
+            return None, attrs
+        if unmapped > total * 0.01:
+            attrs["diagnostic_reason"] = "unmapped_generation_categories"
+            return None, attrs
+        quality = confidence(now - timestamp, UPDATE_INTERVAL, complete=True)
+        if quality == 0:
+            attrs["diagnostic_reason"] = "stale_generation"
+            return None, attrs
+        attrs["confidence"] = min(quality, 50)
+        attrs["diagnostic_reason"] = None
+        attrs["valid_until"] = (timestamp + 8 * UPDATE_INTERVAL).isoformat()
+        value = sum(
+            value * CARBON_FACTORS[key]
+            for key, value in values.items()
+            if key in CARBON_FACTORS
+        ) / classified
+        return round(value, 2), attrs
+
+    @property
+    def native_value(self) -> float | None:
+        return self._calculate()[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._calculate()[1]
+
+
+class RenewableLoadAnalysisSensor(
+    CoordinatorEntity[StromnetzLiveCoordinator], SensorEntity
+):
+    """Compare a calculated renewable load share with the provider's value."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: StromnetzLiveCoordinator, entry_id: str, key: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_name = f"Stromnetz Live {RENEWABLE_LOAD_ANALYSIS_NAMES[key]}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        return f"stromnetz_live_{self.key}"
+
+    def _result(self) -> tuple[float, datetime, int, float, float, float] | None:
+        data = self.coordinator.data
+        if data is None or data.generation is None or data.load is None:
+            return None
+        generation = data.generation
+        now = dt_util.utcnow()
+        values = _generation_values(generation, now)
+        if values is None or not generation.renewable_share_generation:
+            return None
+        if not data.load.points:
+            return None
+        timestamp = next(iter(generation.series.values()))[-1].timestamp
+        generation_share = generation.renewable_share_generation[-1]
+        load = data.load.points[-1]
+        if generation_share.timestamp != timestamp or load.timestamp != timestamp:
+            return None
+        if load.value <= 0 or not 0 <= generation_share.value <= 100:
+            return None
+        age = now - timestamp
+        if age < timedelta(0):
+            return None
+        quality = confidence(age, UPDATE_INTERVAL, complete=True)
+        if quality == 0:
+            return None
+        total = sum(values.values())
+        calculated = total * generation_share.value / load.value
+        if self.key == "renewables_share_load_delta":
+            provider = generation.renewable_share_load
+            if not provider or provider[-1].timestamp != timestamp:
+                return None
+            calculated -= provider[-1].value
+        return calculated, timestamp, quality, total, generation_share.value, load.value
+
+    @property
+    def native_value(self) -> float | None:
+        result = self._result()
+        return round(result[0], 2) if result is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data
+        result = self._result()
+        attributes: dict[str, Any] = {
+            "source": "Energy-Charts.info",
+            "source_type": "calculation",
+            "measurement_kind": "derived",
+            "area": "DE",
+            "last_update": None,
+            "data_age": None,
+            "valid_until": None,
+            "renewable_generation_method": "provider_generation_share",
+            "calculation_formula": (
+                "calculated_renewables_share_load - provider_renewables_share_load"
+                if self.key == "renewables_share_load_delta"
+                else "renewable_generation / load * 100"
+            ),
+            "confidence": result[2] if result else 0,
+        }
+        if result is not None and data is not None and data.generation and data.load:
+            _, timestamp, _, total, generation_share, load = result
+            attributes.update(
+                {
+                    "data_timestamp": timestamp.isoformat(),
+                    "last_update": min(
+                        data.generation.source.retrieved_at,
+                        data.load.source.retrieved_at,
+                    ).isoformat(),
+                    "data_age": (dt_util.utcnow() - timestamp).total_seconds(),
+                    "valid_until": (timestamp + 8 * UPDATE_INTERVAL).isoformat(),
+                    "generation_total": total,
+                    "renewables_share_generation": generation_share,
+                    "load": load,
+                }
+            )
+            if self.key == "renewables_share_load_delta":
+                attributes["provider_renewables_share_load"] = (
+                    data.generation.renewable_share_load[-1].value
+                )
         return attributes
 
 

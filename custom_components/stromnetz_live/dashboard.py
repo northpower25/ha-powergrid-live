@@ -19,9 +19,11 @@ from .const import DOMAIN
 from .coordinator import StromnetzLiveConfigEntry
 from .sensor import (
     ANALYSIS_NAMES,
+    CARBON_INTENSITY_KEY,
     EXPERIMENTAL_NAMES,
     FLOW_SENSOR_NAMES,
     MIX_NAMES,
+    RENEWABLE_LOAD_ANALYSIS_NAMES,
     SENSOR_NAMES,
 )
 from .websocket import async_register_websocket
@@ -30,8 +32,8 @@ LOGGER = logging.getLogger(__name__)
 URL_PATH = "stromnetz-live"
 ASSET_PATH = "/stromnetz_live_card/stromnetz-live-card.js"
 PANEL_ASSET_PATH = "/stromnetz_live_card/stromnetz-live-panel.js"
-MODULE_URL = f"{PANEL_ASSET_PATH}?v=6"
-DASHBOARD_VERSION = 4
+MODULE_URL = f"{PANEL_ASSET_PATH}?v=7"
+DASHBOARD_VERSION = 5
 STORE_KEY = f"{DOMAIN}.dashboard"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
@@ -55,6 +57,8 @@ def _entity_ids(
     keys = (
         *SENSOR_NAMES,
         *ANALYSIS_NAMES,
+        *RENEWABLE_LOAD_ANALYSIS_NAMES,
+        CARBON_INTENSITY_KEY,
         *EXPERIMENTAL_NAMES,
         *MIX_NAMES,
         *DIAGNOSTICS,

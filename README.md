@@ -21,6 +21,33 @@ dokumentiert; Werte über 100 % sind möglich. Fehlende, ungültige oder mehr al
 drei Stunden alte Werte sind nicht verfügbar. Es entsteht kein zusätzlicher
 API-Abruf.
 
+Für die geplanten Quellen und Phasen dokumentiert die
+[Quellenprüfung](SOURCES.md#quellenprüfung-für-die-neuen-phasen)
+Endpunkte, Zugänge, bekannte Limits und noch offene Rechte- und
+Datenvertragsfragen. Nicht verifizierte neue Quellen sind nicht aktiviert.
+
+Zusätzlich berechnet `sensor.stromnetz_live_calculated_renewables_share_load`
+aus der Gesamterzeugung, dem veröffentlichten EE-Erzeugungsanteil und der
+Last eine eigene Quote. `sensor.stromnetz_live_renewables_share_load_delta`
+zeigt die Differenz zur Anbieterquote in Prozentpunkten. Die bestehenden
+Sensoren bleiben unverändert. Die Berechnung benötigt vollständige,
+zeitgleiche Eingangswerte und verwendet keine Schätzung für fehlende Werte.
+Bei mehr als 40 Minuten Messdatenalter wird kein Wert ausgegeben; durch den
+Veröffentlichungsverzug der Quelle können die neuen Werte häufig `unknown`
+sein. Details zur Methodik und den Confidence-Stufen:
+[Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration).
+
+`sensor.stromnetz_live_carbon_intensity` schätzt die CO₂-Intensität der
+klassifizierten öffentlichen Erzeugung in gCO2eq/kWh; Importe und ungeklärte
+Kategorien bleiben ausgeschlossen. Bei über 1 % ungeklärter Erzeugung ist der
+Wert unbekannt. Die Attribute zeigen klassifizierte und ungeklärte Leistung
+und den ungeklärten Anteil. Wegen unbekannter Importherkunft beträgt die
+Confidence höchstens 50. Der Wert beschreibt nicht den Verbrauchsmix.
+Auch hier sind vollständige, zeitgleiche und höchstens 40 Minuten alte
+Eingaben nötig, einschließlich einer expliziten Kernkraftreihe; fehlende
+Kategorien werden nicht als null angenommen. Der Wert kann deshalb häufig
+unbekannt sein. Es entstehen keine zusätzlichen API-Abrufe.
+
 ## Analyse-Sensoren (Preisanalyse)
 
 Aus der Energy-Charts-Day-Ahead-Zeitreihe (DE-LU) berechnet das Modul `analysis.py` reine **Analysewerte**. Es gibt keine Handlungsempfehlungen; die Recommendation Engine bleibt deaktiviert. Alle Zeiten erscheinen in der Home-Assistant-Lokalzeit.

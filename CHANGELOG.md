@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- CO₂-Intensität der klassifizierten öffentlichen Erzeugung mit Diagnose
+  ungeklärter Kategorien und Confidence-Begrenzung; Importe ausgeschlossen.
+- Neue berechnete EE-Lastquote und Differenz zur Anbieterquote mit abgestufter
+  Confidence, zeitgleichen Eingaben und Dashboardanzeige. Bestehende
+  Sensoren und deren IDs bleiben unverändert.
+- Nutzerentscheidungen zu Quellen, Phasen und späteren Analysemodellen
+  dokumentiert; neue Quellen sind noch nicht angebunden.
 - Neues Modul `analysis.py` und Analyse-Sensoren für Preis-Rang, Tagesminimum/-maximum, günstigste/teuerste Stunde, günstigste 3 Stunden und negatives Preisfenster (`binary_sensor`). Nur Analysewerte, keine Empfehlungen; die Recommendation Engine bleibt deaktiviert.
 - Marktansicht des Panels um diese Werte erweitert.
 

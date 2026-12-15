@@ -1,5 +1,10 @@
 # MVP-Definition und Releaseplanung
 
+Diese historische Releaseplanung beschreibt nicht den aktuellen
+Implementierungsstand. Bei widersprüchlichen Planungen gelten die
+[aktuellen Projektentscheidungen](docs/DECISIONS.md#2026-12-15-methodik-und-migration);
+den Stand der Funktionen zeigt die [Feature-Gap-Analyse](feature_gap_analyse.md).
+
 ## Entscheidung
 
 **v0.1** ist ein installierbares, über HACS nutzbares erstes Release für Deutschland mit **Energy-Charts als einziger Datenquelle**: Netzfrequenz und Abweichung, Erzeugungsanteile für EE, Wind, Solar und fossil, Erzeugung und Last sowie aktueller und nächster Day-Ahead-Börsenpreis. Eine minimale Einrichtung, Quellenzustand und Diagnose gehören wegen Bedienbarkeit und Fehlertransparenz dazu. Die vollständige Liste verbindlicher Entitäten steht unten. Die Frequenz ist ein Messwert an einem Messort, der Preis kein Haushaltsstrompreis.
